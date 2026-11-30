@@ -7896,7 +7896,7 @@
   },
   "187": {
    "kind": "new",
-   "assets": "pending",
+   "assets": "missing",
    "failures": 0,
    "eps": {
     "event_187_01": {
@@ -7928,6 +7928,46 @@
      "tries": 0
     },
     "event_187_08": {
+     "s": "manual",
+     "tries": 0
+    }
+   },
+   "jpCheckedAt": "2026-11-30T07:25:42.700Z"
+  },
+  "188": {
+   "kind": "new",
+   "assets": "pending",
+   "failures": 0,
+   "eps": {
+    "event_188_01": {
+     "s": "manual",
+     "tries": 0
+    },
+    "event_188_02": {
+     "s": "manual",
+     "tries": 0
+    },
+    "event_188_03": {
+     "s": "manual",
+     "tries": 0
+    },
+    "event_188_04": {
+     "s": "manual",
+     "tries": 0
+    },
+    "event_188_05": {
+     "s": "manual",
+     "tries": 0
+    },
+    "event_188_06": {
+     "s": "manual",
+     "tries": 0
+    },
+    "event_188_07": {
+     "s": "manual",
+     "tries": 0
+    },
+    "event_188_08": {
      "s": "manual",
      "tries": 0
     }
@@ -8330,7 +8370,7 @@
   "msgbatch_013NJy4b3mKWgMXEZGqJaVN3": "2026-11-07",
   "msgbatch_01N1wCTz7vqkyeq9JWGb6aYi": "2026-11-08"
  },
- "pendingDeploy": false,
+ "pendingDeploy": true,
  "promptVersion": "v4-caps",
  "deployedSite": "34991dbfa2a34435ee90b3646f6fd22fcd2a485e5e9779df7602168e156f71aa",
  "chibiSkel": "done",
