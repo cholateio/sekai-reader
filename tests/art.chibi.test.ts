@@ -9,7 +9,7 @@ import { StaticChibiArt } from '../src/art/StaticChibiArt';
 import { renderComic } from '../src/render/comic';
 import type { Line } from '../src/scenario/types';
 import type { Storyboard } from '../src/storyboard/types';
-import { chibiDevIndex } from '../scripts/chibi_dev';
+import { publishChibis } from '../scripts/publish_chibis';
 import { syntheticEpisode } from './helpers';
 
 const line = (o: Partial<Line>): Line => ({ r: 0, who: '一歌', phone: false, group: false, body: 'x', face: '', motion: '', bg: null, flash: false, shake: false, ...o });
@@ -101,7 +101,7 @@ const req = (o: Partial<ArtRequest> = {}): ArtRequest => ({ name: '一歌', face
 
 test('SpineChibiArt：先回靜態圖；播放器載好後才接手，之後的直接接', async () => {
   const attached: ChibiTarget[] = [];
-  const player: ChibiPlayer = { attach: t => attached.push(t) };
+  const player: ChibiPlayer = { attach: t => attached.push(t), dispose: () => {} };
   let loads = 0;
   const art = new SpineChibiArt(still, [], async () => { loads++; return player; });
   const el = art.render(req(), 'sm');
@@ -117,7 +117,7 @@ test('SpineChibiArt：先回靜態圖；播放器載好後才接手，之後的�
 
 test('SpineChibiArt：沒有小人、配角圓圈、減少動態效果、載入失敗都維持靜態圖', async () => {
   const attached: ChibiTarget[] = [];
-  const ok = new SpineChibiArt(still, [], async () => ({ attach: t => attached.push(t) }));
+  const ok = new SpineChibiArt(still, [], async () => ({ attach: t => attached.push(t), dispose: () => {} }));
   ok.render(req({ chibi: undefined }), 'sm');
   ok.render(req({ name: '真堂' }), 'sm');                      // side character: a name circle, no image box to swap
   await flush();
@@ -125,7 +125,7 @@ test('SpineChibiArt：沒有小人、配角圓圈、減少動態效果、載入�
 
   vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('reduce') }));
   let loads = 0;
-  new SpineChibiArt(still, [], async () => { loads++; return { attach: () => {} }; }).render(req(), 'sm');
+  new SpineChibiArt(still, [], async () => { loads++; return { attach: () => {}, dispose: () => {} }; }).render(req(), 'sm');
   await flush();
   expect(loads).toBe(0);
   vi.unstubAllGlobals();
@@ -142,15 +142,50 @@ test('SpineChibiArt：沒有小人、配角圓圈、減少動態效果、載入�
   warn.mockRestore();
 });
 
-test('開發用小人清單：骨架在、兩個檔都在的才列；不合名稱的資料夾不列', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'chibi-dev-'));
-  const idx = path.join(dir, 'index.json');
-  fs.writeFileSync(idx, JSON.stringify({ noflip: ['v2_sd_21miku_band'] }));
-  const set = (n: string, files: string[]) => { fs.mkdirSync(path.join(dir, n)); for (const f of files) fs.writeFileSync(path.join(dir, n, f), 'x'); };
+test('離開頁面時釋放播放器；載入途中離開的，載好就立刻釋放，之後的人物維持靜態圖', async () => {
+  const still = new StaticChibiArt('/sd', [1, 2]);
+  let disposed = 0;
+  const attached: ChibiTarget[] = [];
+  const make = async () => ({ attach: (t: ChibiTarget) => { attached.push(t); }, dispose: () => { disposed++; } });
+  const ctrl = new AbortController();
+  const art = new SpineChibiArt(still, [], make, ctrl.signal);
+  art.render(req(), 'sm'); await flush();
+  expect(attached.length).toBe(1);
+  ctrl.abort();
+  expect(disposed).toBe(1);
+  art.render(req(), 'sm'); await flush();
+  expect(attached.length).toBe(1);
+
+  const slow = new AbortController();
+  let resolve!: (p: ChibiPlayer) => void;
+  let given: AbortSignal | undefined;
+  const late = new SpineChibiArt(still, [], (_k, sig) => { given = sig; return new Promise<ChibiPlayer>(r => { resolve = r; }); }, slow.signal);
+  late.render(req(), 'sm'); await flush();
+  expect(given).toBe(slow.signal);   // createPlayer frees its context on abort even before it resolves
+  slow.abort();
+  resolve(await make()); await flush();
+  expect(disposed).toBe(2);
+  expect(attached.length).toBe(1);
+});
+
+test('發布小人：骨架在、兩個檔都在的套組才複製並列進 manifest；noflip 只列已發布的；已有的不重複複製', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'chibi-pub-'));
+  const raw = path.join(dir, 'raw'), pub = path.join(dir, 'public'), cat = path.join(dir, 'index.json');
+  fs.writeFileSync(cat, JSON.stringify({ noflip: ['v2_sd_21miku_band', 'v2_sd_21miku_school'] }));
+  const set = (n: string, files: string[]) => { fs.mkdirSync(path.join(raw, 'chibi', n), { recursive: true }); for (const f of files) fs.writeFileSync(path.join(raw, 'chibi', n, f), n + f); };
   set('v2_sd_01ichika_school', ['sekai_atlas.atlas.txt', 'sekai_atlas.png']);
+  set('v2_sd_21miku_band', ['sekai_atlas.atlas.txt', 'sekai_atlas.png']);
   set('v2_sd_02saki_school', ['sekai_atlas.atlas.txt']);
   set('not_a_chibi', ['sekai_atlas.atlas.txt', 'sekai_atlas.png']);
-  expect(chibiDevIndex(dir, idx)).toEqual({ names: [], noflip: [] });  // no skeleton yet
-  fs.writeFileSync(path.join(dir, 'v2_sd_main.skel'), 'x');
-  expect(chibiDevIndex(dir, idx)).toEqual({ names: ['v2_sd_01ichika_school'], noflip: ['v2_sd_21miku_band'] });
+  const manifest = () => JSON.parse(fs.readFileSync(path.join(pub, 'manifest.json'), 'utf8'));
+  expect(publishChibis(raw, pub, cat)).toEqual({ copied: 0, changed: true, sets: 0 });   // no skeleton yet
+  expect(manifest().chibis).toBeUndefined();
+  fs.writeFileSync(path.join(raw, 'chibi', 'v2_sd_main.skel'), 'skel');
+  expect(publishChibis(raw, pub, cat)).toEqual({ copied: 5, changed: true, sets: 2 });
+  expect(manifest()).toMatchObject({ chibis: ['v2_sd_01ichika_school', 'v2_sd_21miku_band'], chibiNoflip: ['v2_sd_21miku_band'] });
+  expect(fs.readFileSync(path.join(pub, 'chibi', 'v2_sd_21miku_band', 'sekai_atlas.png'), 'utf8')).toBe('v2_sd_21miku_bandsekai_atlas.png');
+  expect(fs.existsSync(path.join(pub, 'chibi', 'v2_sd_02saki_school'))).toBe(false);
+  expect(fs.existsSync(path.join(pub, 'chibi', 'not_a_chibi'))).toBe(false);
+  expect(fs.existsSync(path.join(dir, '.chibi-tmp'))).toBe(false);
+  expect(publishChibis(raw, pub, cat)).toEqual({ copied: 0, changed: false, sets: 2 });
 });

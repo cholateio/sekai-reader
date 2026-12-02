@@ -16,7 +16,7 @@ const ev = (id: number, date: string, n = 2): IndexEvent => ({
 });
 const NOW = new Date('2026-11-04T10:00:00Z');
 
-function setup(o: { fetch?: (id: number) => FetchResult; build?: (sid: string) => boolean; withDirector?: boolean; backfill?: boolean; cap?: number; banners?: (ids: number[]) => BannersResult; bannersBuilt?: () => { ok: boolean; built: number; changed: boolean; failed: string[] }; chibiNames?: string[]; chibis?: (names: string[]) => ChibisResult; rebuild?: () => RebuildResult } = {}) {
+function setup(o: { fetch?: (id: number) => FetchResult; build?: (sid: string) => boolean; withDirector?: boolean; backfill?: boolean; cap?: number; banners?: (ids: number[]) => BannersResult; bannersBuilt?: () => { ok: boolean; built: number; changed: boolean; failed: string[] }; chibiNames?: string[]; chibis?: (names: string[]) => ChibisResult; rebuild?: () => RebuildResult; published?: () => { ok: boolean; copied: number; changed: boolean } } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'run-'));
   const index: IndexFile = { events: [ev(173, '2026-10-01', 3), ev(172, '2026-09-20'), ev(171, '2026-09-10')], built: '2026-11-04' };
   const indexPath = path.join(dir, 'index.json');
@@ -66,6 +66,7 @@ function setup(o: { fetch?: (id: number) => FetchResult; build?: (sid: string) =
     },
     chibiCatalogue: () => (o.chibiNames ? JSON.stringify({ chibis: o.chibiNames }) : null),
     buildBanners: async () => { bannerBuilds++; return o.bannersBuilt ? o.bannersBuilt() : { ok: true, built: 0, changed: false, failed: [] }; },
+    publishChibis: async () => (o.published ? o.published() : { ok: true, copied: 0, changed: false }),
     director: o.withDirector ? {
       client: client as never, compact: async () => 'BG:x', readEpisode: () => syntheticEpisode(),
       writeBoard: () => {}, prompt: 'P', now: () => NOW, log: () => {},
@@ -786,4 +787,31 @@ test('重建話數：有話數失敗 → 不記完成；改到的照樣部署', 
   expect(r.deploy).toBe(true);
   expect(t.state()).toMatchObject({ episodeBuild: 'eb-v1', episodeBuildFailed: 'eb-v2' });
   expect(t.logs.some(l => l.includes('event_172_01'))).toBe(true);
+});
+
+test('fetch：小人複製進網站或 manifest 有變就部署；沒變不部署；失敗只記錄', async () => {
+  for (const [res, deploy] of [
+    [{ ok: true, copied: 3, changed: true }, true],
+    [{ ok: true, copied: 0, changed: true }, true],
+    [{ ok: true, copied: 0, changed: false }, false],
+    [{ ok: false, copied: 0, changed: false }, false],
+  ] as const) {
+    const t = setup({ published: () => res });
+    await runOnce(t.deps, { phase: 'fetch' });
+    const r = await runOnce(t.deps, { phase: 'fetch' });
+    expect(r.deploy).toBe(deploy);
+    if (!res.ok) expect(t.logs).toContain('publish chibis failed');
+    expect(!!t.state().chibiPublishFailed).toBe(!res.ok);
+  }
+});
+
+test('plan：小人發布失敗過就算有工作（下一輪重試），成功後清掉', async () => {
+  let ok = false;
+  const t = setup({ published: () => ({ ok, copied: 0, changed: false }) });
+  await runOnce(t.deps, { phase: 'fetch' });
+  expect((await runOnce(t.deps, { phase: 'plan' })).work).toContain('chibi publish retry');
+  ok = true;
+  // The failed run may have written the manifest before dying: the retry reports no change but still deploys.
+  expect((await runOnce(t.deps, { phase: 'fetch' })).deploy).toBe(true);
+  expect((await runOnce(t.deps, { phase: 'plan' })).work ?? []).not.toContain('chibi publish retry');
 });

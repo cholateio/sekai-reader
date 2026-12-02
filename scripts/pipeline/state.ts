@@ -31,6 +31,8 @@ export interface PipelineState {
   deployedSite?: string;
   /** build_banners failed as a whole; kept until a run's build succeeds so the plan step does not call that run idle. */
   bannerBuildFailed?: boolean;
+  /** publish_chibis failed; kept until a run's publish succeeds so the plan step does not call that run idle. */
+  chibiPublishFailed?: boolean;
   /** Spine chibis (spec 2026-11-18), by chibi name: done = both files fetched; missing = 404, never asked again. */
   chibi?: Record<string, 'done' | 'missing'>;
   /** The skeleton all chibis share; missing stops the lane. */

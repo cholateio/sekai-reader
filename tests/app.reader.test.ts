@@ -37,6 +37,13 @@ test('閱讀設定只寫入允許的鍵', () => {
   prefs.set('pos:event_173_01', 0.5);
   expect(prefs.get('pos:event_173_01', 0)).toBe(0.5);
 });
+test('loadManifest：有發布小人時帶 chibis 與 chibiNoflip，非字串濾掉；沒有就不帶', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({ bg: [], sd: [], episodes: [], chibis: ['v2_sd_01ichika_school', 3], chibiNoflip: ['v2_sd_21miku_band'] })));
+  expect(await loadManifest()).toEqual({ bg: [], sd: [], episodes: [], banners: [], chibis: ['v2_sd_01ichika_school'], chibiNoflip: ['v2_sd_21miku_band'] });
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({ bg: [], sd: [], episodes: [], chibis: [] })));
+  expect(await loadManifest()).toEqual({ bg: [], sd: [], episodes: [], banners: [] });
+});
+
 test('loadEpisode 404 回 null、loadManifest 失敗回空清單', async () => {
   vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 404 })));
   expect(await loadEpisode('event_x')).toBeNull();

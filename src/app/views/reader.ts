@@ -35,10 +35,10 @@ export function viewReader(ep: Episode, board: Storyboard, ctx: ReaderCtx): HTML
   document.body.classList.add('paper');
   const bg = new Set(ctx.manifest.bg);
   const still = new StaticChibiArt('/sd', ctx.manifest.sd.length ? ctx.manifest.sd : undefined);
-  // Spine chibis run only on the dev server until the owner buys the Spine licence (spec 2026-11-18, phase 4);
-  // a production build drops this branch and never bundles spine-webgl.
-  const art = import.meta.env.DEV && import.meta.env.MODE !== 'test'
-    ? new SpineChibiArt(still, ep.lines, kinds => import('../../art/spine/dev').then(m => m.loadDevPlayer(kinds)))
+  // Spine chibis (spec 2026-11-18) only where the manifest lists deployed sets; spine-webgl loads after first paint.
+  const m = ctx.manifest;
+  const art = m.chibis?.length
+    ? new SpineChibiArt(still, ep.lines, (kinds, signal) => import('../../art/spine/load').then(l => l.loadPlayer(m, kinds, signal)), pageSignal())
     : still;
   const body = renderComic(ep, board, art,
     { bgUrl: id => (bg.has(id) ? `/bg/${id}.webp` : null), unit: ctx.unit ?? null, signal: pageSignal() });

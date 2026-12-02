@@ -1,3 +1,32 @@
+/*! Spine Runtimes (@esotericsoftware/spine-webgl, spine-core), bundled into this chunk.
+ * Spine Runtimes License Agreement
+ * Last updated July 28, 2023. Replaces all prior versions.
+ *
+ * Copyright (c) 2013-2023, Esoteric Software LLC
+ *
+ * Integration of the Spine Runtimes into software or otherwise creating
+ * derivative works of the Spine Runtimes is permitted under the terms and
+ * conditions of Section 2 of the Spine Editor License Agreement:
+ * http://esotericsoftware.com/spine-editor-license
+ *
+ * Otherwise, it is permitted to integrate the Spine Runtimes into software or
+ * otherwise create derivative works of the Spine Runtimes (collectively,
+ * "Products"), provided that each user of the Products must obtain their own
+ * Spine Editor license and redistribution of the Products in any form must
+ * include this license and copyright notice.
+ *
+ * THE SPINE RUNTIMES ARE PROVIDED BY ESOTERIC SOFTWARE LLC "AS IS" AND ANY
+ * EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+ * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL ESOTERIC SOFTWARE LLC BE LIABLE FOR ANY
+ * DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+ * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES,
+ * BUSINESS INTERRUPTION, OR LOSS OF USE, DATA, OR PROFITS) HOWEVER CAUSED AND
+ * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THE
+ * SPINE RUNTIMES, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ *************************************************************************/
+// The minifier drops the runtime's own header; the notice above (/*! is kept) is the copy its terms require.
 // The only module that imports spine-webgl; SpineChibiArt loads it with a dynamic import after the first paint.
 // One hidden WebGL canvas renders every chibi in turn and each frame is copied into that figure's own 2D canvas:
 // iOS caps live WebGL contexts, so the page never holds more than one. Only figures on screen advance, at 30 fps.
@@ -29,7 +58,9 @@ interface Figure {
 
 const promise = <T>(f: (ok: (v: T) => void, err: (e: unknown) => void) => void) => new Promise<T>(f);
 
-export async function createPlayer(src: ChibiSource, kinds: Map<string, Kind>, framing = { upper: UPPER, headroom: HEADROOM }): Promise<ChibiPlayer> {
+/** signal: the page's lifetime; abort frees the WebGL context even while the skeleton is still loading. */
+export async function createPlayer(src: ChibiSource, kinds: Map<string, Kind>, framing = { upper: UPPER, headroom: HEADROOM }, signal?: AbortSignal): Promise<ChibiPlayer> {
+  if (signal?.aborted) throw new Error('page left before the chibi player started');
   const gl_canvas = document.createElement('canvas');
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   gl_canvas.width = Math.ceil(WIDTH.lg * dpr);
@@ -37,25 +68,48 @@ export async function createPlayer(src: ChibiSource, kinds: Map<string, Kind>, f
   // Throws without WebGL; SpineChibiArt then keeps the static images.
   const context = new ManagedWebGLRenderingContext(gl_canvas, { alpha: true, premultipliedAlpha: true, preserveDrawingBuffer: true });
   const gl = context.gl;
-  const renderer = new SceneRenderer(gl_canvas, context, true);
-  const assets = new AssetManager(context, `${src.base}/`);
+  // Filled in below; dispose may run before either exists (a constructor that throws, an early abort).
+  const parts: { renderer?: SceneRenderer; assets?: AssetManager } = {};
 
-  // A lost context ends the player for this page: every figure goes back to its static image. Registered before
-  // the first await so a loss during the skeleton download is not missed.
   let lost = false;
   let raf = 0;
   let io: IntersectionObserver | null = null;
   const figures: Figure[] = [];
-  gl_canvas.addEventListener('webglcontextlost', () => {
+  // Idempotent and registered right after the context exists: the page's abort, a lost context, a failed
+  // skeleton load, a failed setup and SpineChibiArt all end here.
+  let disposed = false;
+  const dispose = () => {
+    if (disposed) return;
+    disposed = true;
     lost = true;
     if (raf) cancelAnimationFrame(raf);
     raf = 0;
     io?.disconnect();
+    figures.length = 0;
+    // Each step on its own: a throw in one must not keep the context alive.
+    for (const step of [() => parts.assets?.dispose(), () => parts.renderer?.dispose(), () => gl.getExtension('WEBGL_lose_context')?.loseContext()]) {
+      try { step(); } catch (e) { console.warn('chibi player cleanup', e); }
+    }
+  };
+  // A lost context ends the player for this page: every figure goes back to its static image. Registered before
+  // the first await so a loss during the skeleton download is not missed.
+  gl_canvas.addEventListener('webglcontextlost', () => {
+    lost = true;
     for (const f of figures.splice(0)) if (f.canvas.parentNode) f.canvas.replaceWith(f.t.img);
+    dispose();
   });
+  signal?.addEventListener('abort', dispose, { once: true });
 
-  await promise<unknown>((ok, err) => assets.loadBinary(SKELETON, ok, (_p, e) => err(new Error(e))));
-  if (lost) throw new Error('WebGL context lost while loading the chibi skeleton');
+  let renderer: SceneRenderer, assets: AssetManager;
+  try {
+    renderer = parts.renderer = new SceneRenderer(gl_canvas, context, true);
+    assets = parts.assets = new AssetManager(context, `${src.base}/`);
+  } catch (e) { dispose(); throw e; }
+
+  try {
+    await promise<unknown>((ok, err) => assets.loadBinary(SKELETON, ok, (_p, e) => err(new Error(e))));
+  } catch (e) { dispose(); throw e; }
+  if (lost) { dispose(); throw new Error('chibi player ended while loading the skeleton (context lost or page left)'); }
 
   const sets = new Map<string, Promise<SetData>>();
   const setOf = (name: string) => {
@@ -124,6 +178,7 @@ export async function createPlayer(src: ChibiSource, kinds: Map<string, Kind>, f
   const kick = () => { if (!raf && !lost) raf = requestAnimationFrame(tick); };
 
   return {
+    dispose,
     attach(t) {
       if (lost || !src.available.has(t.req.chibi)) return;
       setOf(t.req.chibi).then(set => {
@@ -152,7 +207,7 @@ export async function createPlayer(src: ChibiSource, kinds: Map<string, Kind>, f
         };
         figures.push(f);
         observer.observe(t.host);
-      }, err => console.warn(`chibi ${t.req.chibi} failed to load; keeping the static image`, err));
+      }, err => { if (!lost) console.warn(`chibi ${t.req.chibi} failed to load; keeping the static image`, err); });
     },
   };
 }

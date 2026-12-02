@@ -38,6 +38,7 @@ Live2D 的每個動作、每個表情各是一個檔。`event_173_01` 一話就�
 - 授權綁具名的個人、不可轉讓；換網站負責人時，用購買時的 email 寫信給 contact@esotericsoftware.com 改掛名，或新負責人自己買一份（修改產品時要持有有效授權，第 2.1(b) 條）。
 - 播放程式的檔頭授權聲明要保留。
 - 2026-11-19 owner 決定先不買：正式網站維持靜態圖（建置不含播放程式，`reader.ts` 只在開發伺服器載入），階段 4 暫緩到決定買授權為止。
+- 2026-12-03 owner 告知授權已買好，階段 4 上線。打包時壓縮會拿掉播放程式原本的檔頭，所以 `src/art/spine/player.ts` 開頭另放一份授權聲明（`/*!` 註解，打包後留在播放程式那個檔裡）。
 
 ## 來源
 
@@ -86,14 +87,15 @@ AGENTS.md Constraints 已加上這條例外（owner 2026-11-18 同意）。
 階段 2 只改話數 JSON。以下公開檔、manifest、關卡移到階段 3（本機）與階段 4（上線）：顯示程式還沒做，先放上網站只是多 18 MB 沒人用的檔案，而且通道每小時抓新的一批，每輪都會觸發部署（owner 2026-11-18 同意這個切法）。
 
 - 公開檔：`assets/public/chibi/v2_sd_main.skel`、`assets/public/chibi/{name}/sekai_atlas.atlas.txt`、`assets/public/chibi/{name}/sekai_atlas.png`。
-- `manifest.json` 新增 `chibis: string[]`。
+- `manifest.json` 新增 `chibis: string[]`（骨架和兩個檔都在的套組）與 `chibiNoflip: string[]`（小人目錄的 `noflip` 中已發布的；目錄本身不進網站，閱讀器朝向規則要用）。兩個欄位只在有發布任何一套時出現。
+- 複製由 `scripts/publish_chibis.ts` 做（不發請求）：流水線每輪 fetch 階段在小人通道之後執行，有複製到檔案或 manifest 有變就部署。本機開發也跑同一支，開發與正式走同一條路（階段 3 的開發外掛已移除）。
 - `check_publishable.ts` 的允許清單加上這三種路徑。
 - 全部補完後網站多約 18 MB（2.3 MB 骨架 ＋ 118 套 × 129 KB）。
 
 ## 顯示
 
 - 新增 `SpineChibiArt`，實作既有的 `CharacterArt` 介面；`ArtRequest` 多帶 `chibi`、`side`。
-- 階段 3 只在開發伺服器（`npm run dev`）開啟：`vite.config.ts` 的開發外掛把 `/chibi/*` 直接對到 `assets/raw/chibi/`，`/chibi/index.json` 列出本機兩個檔都在的套組與 `noflip`。正式建置時這段程式整段剔除，`dist/` 不含 spine-webgl 也不含任何小人檔（2026-11-18 實測：建置產物裡找不到 Spine 字串）。
+- （階段 4 起改為 manifest 有 `chibis` 就開啟，正式站與開發伺服器相同，下面這段是階段 3 當時的做法。）階段 3 只在開發伺服器（`npm run dev`）開啟：`vite.config.ts` 的開發外掛把 `/chibi/*` 直接對到 `assets/raw/chibi/`，`/chibi/index.json` 列出本機兩個檔都在的套組與 `noflip`。正式建置時這段程式整段剔除，`dist/` 不含 spine-webgl 也不含任何小人檔（2026-11-18 實測：建置產物裡找不到 Spine 字串）。
 - 程式分三層：`src/art/chibiPose.ts`（動作、朝向的規則，純函式）、`src/art/SpineChibiArt.ts`（先回靜態圖、播放器載好再接手）、`src/art/spine/player.ts`（唯一引用 spine-webgl 的模組，動態載入）。
 - **先顯示現在的靜態圖**，播放程式和骨架檔在首次繪製之後才載入（動態 import），載好再換成小人。位置先保留，換的時候版面不跳。
 - 以下情況維持靜態圖：這個角色或這套衣服沒有小人、瀏覽器沒有 WebGL、載入失敗、使用者開了「減少動態效果」。
@@ -130,7 +132,7 @@ AGENTS.md Constraints 已加上這條例外（owner 2026-11-18 同意）。
 1. 資料與抓取：小人目錄、`fetch_episode.py --chibis`、狀態、小人通道、AGENTS.md 例外。動到抓檔規則，每輪都要整包審查。
 2. 話數資料：小人目錄加 `chars`、解析器帶 `chibi`、已發布話數重建。
 3. 顯示：`SpineChibiArt`、本機的公開小人檔，先只在本機開，owner 用手機確認大小與動作。
-4. owner 買好授權後上線（2026-11-19 暫緩，見「授權」）：公開小人檔、manifest `chibis`、`check_publishable.ts` 允許清單、部署。
+4. owner 買好授權後上線（2026-11-19 暫緩，2026-12-03 授權買好後完成）：公開小人檔、manifest `chibis`、`check_publishable.ts` 允許清單、部署。
 
 ## 不做
 

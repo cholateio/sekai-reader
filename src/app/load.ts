@@ -1,7 +1,8 @@
 import type { Episode } from '../scenario/types';
 
-/** banners: event bundles whose home banner is deployed (spec 2026-11-07); absent in older manifests. */
-export interface Manifest { bg: string[]; sd: number[]; episodes: string[]; banners?: string[] }
+/** banners: event bundles whose home banner is deployed (spec 2026-11-07); absent in older manifests.
+ *  chibis: deployed Spine chibi sets, chibiNoflip: those the game never mirrors (spec 2026-11-18). */
+export interface Manifest { bg: string[]; sd: number[]; episodes: string[]; banners?: string[]; chibis?: string[]; chibiNoflip?: string[] }
 
 /** Deployed banner of an event: `small` is the 200-wide list thumbnail, otherwise the 720-wide backdrop. */
 export function bannerUrl(m: Manifest, bundle: string, small = false): string | null {
@@ -38,11 +39,14 @@ export async function loadManifest(): Promise<Manifest> {
     const res = await fetch('/manifest.json');
     if (!res.ok) return empty;
     const m = (await res.json()) as Partial<Manifest>;
+    const strings = (l: unknown) => (Array.isArray(l) ? l.filter((x): x is string => typeof x === 'string') : []);
+    const chibis = strings(m.chibis);
     return {
       bg: Array.isArray(m.bg) ? m.bg : [],
       sd: Array.isArray(m.sd) ? m.sd : [],
       episodes: Array.isArray(m.episodes) ? m.episodes : [],
-      banners: Array.isArray(m.banners) ? m.banners.filter((b): b is string => typeof b === 'string') : [],
+      banners: strings(m.banners),
+      ...(chibis.length ? { chibis, chibiNoflip: strings(m.chibiNoflip) } : {}),
     };
   } catch { return empty; }
 }

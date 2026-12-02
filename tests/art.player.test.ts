@@ -6,18 +6,20 @@ const h = vi.hoisted(() => ({
   canvas: null as HTMLCanvasElement | null,
   binary: [] as { ok: () => void; err: (p: string, e: string) => void }[],
   atlases: [] as string[],
+  freed: [] as string[],
 }));
 
 vi.mock('@esotericsoftware/spine-webgl', () => {
   class ManagedWebGLRenderingContext {
-    gl = { viewport() {}, clearColor() {}, clear() {}, COLOR_BUFFER_BIT: 0 };
+    gl = { viewport() {}, clearColor() {}, clear() {}, COLOR_BUFFER_BIT: 0, getExtension: () => ({ loseContext: () => { h.freed.push('context'); } }) };
     constructor(canvas: HTMLCanvasElement) { h.canvas = canvas; }
   }
-  class SceneRenderer { camera = { setViewport() {}, position: { set() {} }, zoom: 1 }; begin() {} drawSkeleton() {} end() {} }
+  class SceneRenderer { camera = { setViewport() {}, position: { set() {} }, zoom: 1 }; begin() {} drawSkeleton() {} end() {} dispose() { h.freed.push('renderer'); } }
   class AssetManager {
     loadBinary(_p: string, ok: () => void, err: (p: string, e: string) => void) { h.binary.push({ ok, err }); }
     loadTextureAtlas(p: string, ok: (p: string, a: unknown) => void) { h.atlases.push(p); ok(p, { pages: [{ pma: true }] }); }
     require() { return new Uint8Array(); }
+    dispose() { h.freed.push('assets'); }
   }
   class SkeletonBinary { readSkeletonData() { return { animations: [{ name: 'v2_pose_default' }] }; } }
   class Skeleton {
@@ -37,7 +39,7 @@ import type { ChibiTarget } from '../src/art/SpineChibiArt';
 
 let ioCallback: ((e: { target: Element; isIntersecting: boolean }[]) => void) | null = null;
 beforeEach(() => {
-  h.canvas = null; h.binary.length = 0; h.atlases.length = 0; ioCallback = null;
+  h.canvas = null; h.binary.length = 0; h.atlases.length = 0; h.freed.length = 0; ioCallback = null;
   vi.stubGlobal('IntersectionObserver', class {
     constructor(cb: typeof ioCallback) { ioCallback = cb; }
     observe() {} unobserve() {} disconnect() {}
@@ -63,8 +65,40 @@ test('骨架還在下載時 WebGL 掉了：播放器建立失敗（閱讀器維�
   const p = createPlayer(SRC, new Map());
   await Promise.resolve();
   h.canvas!.dispatchEvent(new Event('webglcontextlost'));
+  expect(h.freed).toEqual(['assets', 'renderer', 'context']);   // a lost context frees the rest at once
   h.binary[0].ok();
   await expect(p).rejects.toThrow(/context lost/);
+});
+
+test('骨架還在下載時離開頁面：立刻釋放 WebGL，播放器建立失敗；已離開的頁面不再建立', async () => {
+  const ctrl = new AbortController();
+  const p = createPlayer(SRC, new Map(), undefined, ctrl.signal);
+  await Promise.resolve();
+  ctrl.abort();
+  expect(h.freed).toEqual(['assets', 'renderer', 'context']);
+  h.binary[0].ok();
+  await expect(p).rejects.toThrow(/page left/);
+  expect(h.freed.length).toBe(3);                                // dispose is idempotent
+  await expect(createPlayer(SRC, new Map(), undefined, ctrl.signal)).rejects.toThrow(/page left/);
+});
+
+test('骨架下載失敗：釋放 WebGL 後回報失敗', async () => {
+  const p = createPlayer(SRC, new Map());
+  await Promise.resolve();
+  h.binary[0].err('v2_sd_main.skel', 'HTTP 404');
+  await expect(p).rejects.toThrow(/404/);
+  expect(h.freed).toEqual(['assets', 'renderer', 'context']);
+});
+
+test('建立 renderer 失敗：已建立的 WebGL 也釋放', async () => {
+  const mod = await import('@esotericsoftware/spine-webgl');
+  const orig = mod.AssetManager;
+  // AssetManager's constructor throwing stands in for any setup failure after the context exists.
+  (mod as unknown as { AssetManager: unknown }).AssetManager = class { constructor() { throw new Error('setup failed'); } };
+  try {
+    await expect(createPlayer(SRC, new Map())).rejects.toThrow(/setup failed/);
+    expect(h.freed).toEqual(['renderer', 'context']);
+  } finally { (mod as unknown as { AssetManager: unknown }).AssetManager = orig; }
 });
 
 test('掉了之後再加的角色不載入；掉之前已換成動畫的，換回靜態圖', async () => {

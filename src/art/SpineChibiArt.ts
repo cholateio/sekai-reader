@@ -1,4 +1,4 @@
-// Spine chibis (spec 2026-11-18, phase 3). Every figure renders as the static image first; once the page has painted,
+// Spine chibis (spec 2026-11-18). Every figure renders as the static image first; once the page has painted,
 // the player module (and with it spine-webgl and the 2.3 MB skeleton) loads and swaps each image for an animated
 // canvas of the same size. Anything missing (no chibi for this line, no WebGL, reduced motion, a load error) leaves
 // the static image in place.
@@ -7,8 +7,8 @@ import type { ArtRequest, ArtSize, CharacterArt } from './CharacterArt';
 import { episodeKinds, type Kind } from './chibiPose';
 
 export interface ChibiTarget { host: HTMLElement; img: HTMLImageElement; req: ArtRequest & { chibi: string }; size: ArtSize }
-/** attach ignores a target whose chibi set is not available. */
-export interface ChibiPlayer { attach(t: ChibiTarget): void }
+/** attach ignores a target whose chibi set is not available; dispose frees the WebGL context (idempotent). */
+export interface ChibiPlayer { attach(t: ChibiTarget): void; dispose(): void }
 export interface ChibiSource {
   /** URL prefix the chibi files are served under (`/chibi`). */
   base: string;
@@ -17,8 +17,8 @@ export interface ChibiSource {
   /** Chibis the game never mirrors (catalogue `noflip`). */
   noflip: ReadonlySet<string>;
 }
-/** Loads the chibi source (dev file list, later the manifest) and the player module. */
-export type PlayerLoader = (kinds: Map<string, Kind>) => Promise<ChibiPlayer>;
+/** Loads the chibi source (the manifest's deployed sets) and the player module. */
+export type PlayerLoader = (kinds: Map<string, Kind>, signal?: AbortSignal) => Promise<ChibiPlayer>;
 
 const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -29,15 +29,17 @@ export class SpineChibiArt implements CharacterArt {
   private loading = false;
   private failed = false;
 
-  constructor(private readonly fallback: CharacterArt, lines: Line[], private readonly load: PlayerLoader) {
+  /** signal: the page's lifetime; on abort the player is disposed, since iOS caps live WebGL contexts per page. */
+  constructor(private readonly fallback: CharacterArt, lines: Line[], private readonly load: PlayerLoader, private readonly signal?: AbortSignal) {
     this.kinds = episodeKinds(lines);
+    signal?.addEventListener('abort', () => { this.player?.dispose(); this.player = null; this.failed = true; this.pending.length = 0; }, { once: true });
   }
 
   render(req: ArtRequest, size: ArtSize): HTMLElement {
     const host = this.fallback.render(req, size);
     const img = host.querySelector<HTMLImageElement>('img.sd');
     // Only figures that already reserve the image box are upgraded, so the swap never moves the layout.
-    if (this.failed || !img || !req.chibi || reducedMotion()) return host;
+    if (this.failed || this.signal?.aborted || !img || !req.chibi || reducedMotion()) return host;
     const t: ChibiTarget = { host, img, req: req as ChibiTarget['req'], size };
     if (this.player) this.player.attach(t);
     else { this.pending.push(t); this.start(); }
@@ -49,13 +51,16 @@ export class SpineChibiArt implements CharacterArt {
     this.loading = true;
     // After the first paint: the reader shows the static page at once and the player loads behind it.
     const go = () => {
-      this.load(this.kinds).then(p => {
+      if (this.signal?.aborted) return;
+      this.load(this.kinds, this.signal).then(p => {
+        // The page was left while the player loaded: free it at once.
+        if (this.signal?.aborted) { p.dispose(); return; }
         this.player = p;
         for (const t of this.pending.splice(0)) p.attach(t);
       }, err => {
         this.failed = true;
         this.pending.length = 0;
-        console.warn('chibi player unavailable, keeping static images', err);
+        if (!this.signal?.aborted) console.warn('chibi player unavailable, keeping static images', err);
       });
     };
     if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => setTimeout(go, 0));

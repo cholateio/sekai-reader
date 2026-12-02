@@ -43,6 +43,8 @@ export interface RunDeps {
   fetchChibis(names: string[], catalogue: string): Promise<ChibisResult>;
   /** data/chibi-index.json as committed at HEAD, never the copy this run just rebuilt from the master data; null when absent. */
   chibiCatalogue(): string | null;
+  /** Local copy of the fetched chibis into assets/public (scripts/publish_chibis.ts); no requests. */
+  publishChibis(): Promise<{ ok: boolean; copied: number; changed: boolean }>;
   /** siteFingerprint of the working tree; compared with the state's deployedSite. */
   siteHash(): string;
   /** siteFingerprint of EPISODE_PATHS; compared with the state's episodeBuild. */
@@ -156,6 +158,7 @@ export function workReasons(s: PipelineState, index: IndexFile, o: RunOptions, e
   if (s.batches.length) why.push('batches in flight');
   if (s.promptVersion !== PROMPT_VERSION) why.push('prompt version changed');
   if (s.bannerBuildFailed) why.push('banner build retry');
+  if (s.chibiPublishFailed) why.push('chibi publish retry');
   if (dueEpisodes(s, index).length) why.push('storyboards due');
   if (buildKey !== undefined && buildKey !== s.episodeBuild && buildKey !== s.episodeBuildFailed) why.push('episode rebuild');
   return why;
@@ -199,6 +202,12 @@ async function fetchPhase(d: RunDeps, o: RunOptions, s: PipelineState, index: In
   }
   await bannerPhase(d, s, index, sum);
   await chibiPhase(d, s, sum);
+  const pc = await d.publishChibis();
+  if (pc.copied > 0 || pc.changed) { s.pendingDeploy = true; d.log(`publish chibis: ${pc.copied} files copied`); }
+  // A failed publish leaves the deployed site as it was (an unlisted file is never requested); retry next hour.
+  // The failed run may have rewritten the manifest before dying, so its first successful retry deploys regardless.
+  if (pc.ok) { if (s.chibiPublishFailed) s.pendingDeploy = true; delete s.chibiPublishFailed; }
+  else { s.chibiPublishFailed = true; d.log('publish chibis failed'); }
   await rebuildPhase(d, s, sum);
   if (o.event !== undefined) sum.authorized.push(...authorizeDirect(s, index, { eventIds: [o.event] }));
   if (o.direct && o.direct > 0) sum.authorized.push(...authorizeDirect(s, index, { newest: o.direct }));
@@ -239,7 +248,7 @@ async function bannerPhase(d: RunDeps, s: PipelineState, index: IndexFile, sum: 
   }
 }
 
-// Last in the fetch phase. Raw files only: nothing is published from here, so it never asks for a deploy.
+// Raw files only: publishChibis, right after it, copies them into the site and asks for the deploy.
 async function chibiPhase(d: RunDeps, s: PipelineState, sum: RunSummary) {
   if (!d.env.chibis) return;
   const catalogue = d.chibiCatalogue();
@@ -449,6 +458,17 @@ function realDeps(): RunDeps {
         return { ok: r.code === 0, built: Number(j.built) || 0, changed: j.changed === true, failed };
       } catch {
         return { ok: false, built: 0, changed: false, failed: [] };
+      }
+    },
+    publishChibis: async () => {
+      const r = await run('npx', ['tsx', 'scripts/publish_chibis.ts'], 5 * 60e3);
+      if (r.code !== 0) log(`publish chibis failed: exit ${r.code} ${r.stderr.trim().split('\n').slice(-3).join(' ')}`);
+      try {
+        const j = JSON.parse(r.stdout.trim().split('\n').at(-1) ?? '') as { copied?: unknown; changed?: unknown };
+        return { ok: r.code === 0, copied: Number(j.copied) || 0, changed: j.changed === true };
+      } catch {
+        // Whole files a dead child placed are unlisted until a later run rewrites the manifest and deploys.
+        return { ok: false, copied: 0, changed: false };
       }
     },
     buildEpisode: async sid => {

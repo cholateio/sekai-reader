@@ -10,6 +10,8 @@ import { isClosed, type IndexFile } from './pipeline/state';
 const ALLOWED = [
   /^manifest\.json$/, /^bg\/[A-Za-z0-9_]+\.webp$/, /^sd\/chr_sd_\d+_01\.webp$/,
   /^banner\/[a-z0-9_]+\.webp$/, /^banner\/s\/[a-z0-9_]+\.webp$/,
+  // Spine chibis (spec 2026-11-18, phase 4), as scripts/publish_chibis.ts lays them out.
+  /^chibi\/v2_sd_main\.skel$/, /^chibi\/v2_sd_\d{2}[a-z]+_[a-z0-9_]+\/sekai_atlas\.(atlas\.txt|png)$/,
 ];
 const EPISODE = /^episodes\/([a-z0-9_]+)\.json$/;
 
