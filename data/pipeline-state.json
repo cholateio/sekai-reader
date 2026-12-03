@@ -8371,7 +8371,7 @@
   "msgbatch_013NJy4b3mKWgMXEZGqJaVN3": "2026-11-07",
   "msgbatch_01N1wCTz7vqkyeq9JWGb6aYi": "2026-11-08"
  },
- "pendingDeploy": false,
+ "pendingDeploy": true,
  "promptVersion": "v4-caps",
  "deployedSite": "a383e5b7869c119643df2a12636b65468bedf9838fe0fe24d454f2b09a61dd77",
  "chibiSkel": "done",
