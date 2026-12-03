@@ -22,6 +22,12 @@
   white-space: pre-line; overflow-wrap: anywhere; line-height: 1.55;
 }
 .comic .bb .bo { position: absolute; z-index: -1; overflow: visible; pointer-events: none; }
+/* Speakers without a figure (side characters, 「？？？」, crowds) are named on a plate sitting on the outline. */
+.comic .bb.named { margin-top: 13px; padding-top: 13px; }
+.comic .bb .np {
+  position: absolute; left: 12px; top: -10px; padding: 1px 8px; border-radius: 5px; border: 1.5px solid var(--line-ink);
+  background: #7b8496; color: #fff; font: 700 12px/1.5 var(--font-body); white-space: nowrap; letter-spacing: .04em;
+}
 /* Room for the outline outside the text box: ~3px frame on top, tail (12px) and stroke below. */
 .comic .bb { margin-block: 5px 15px; }
 .comic .bb-cloud { margin-block: 9px 20px; }
@@ -68,6 +74,11 @@
   margin-bottom: calc(var(--rise, 0px) - var(--pb, 4px) - 3px); filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .35));
 }
 .comic .cc-md .sd { width: 150px; }
+/* Spine pages: the static image keeps its box but stays hidden until the animation replaces it (SpineChibiArt WAIT),
+   which then fades in; a figure that will not animate drops the class and shows the image. */
+.comic .cc.wait img.sd { visibility: hidden; }
+.comic canvas.sd { animation: cc-in .3s ease-out; }
+@keyframes cc-in { from { opacity: 0; } }
 .comic .cc-lg .sd { width: 160px; }
 .comic .closeup > .cc, .comic .pn.beat > .cc { align-self: end; }
 .comic .closeup {
@@ -75,6 +86,9 @@
   background: radial-gradient(circle at 22% 62%, color-mix(in srgb, var(--hue) 34%, var(--panel)) 0, var(--panel) 68%);
 }
 .comic .closeup .bubbles { justify-content: center; }
+/* A close-up of a speaker without a figure (named on the bubble): the bubble takes the whole panel. */
+.comic .closeup.nofig { grid-template-columns: 1fr; }
+.comic .closeup.nofig .bb { align-self: center; }
 .comic .fx { position: absolute; font-family: var(--font-display); pointer-events: none; z-index: 2; }
 .comic .fx.blush { color: #e7577f; font-size: 22px; letter-spacing: -2px; font-weight: 700; left: 84px; top: 46px; }
 .comic .fx.sparkle { color: #137385; font-size: 18px; letter-spacing: 6px; right: 14px; top: 10px; }
@@ -161,7 +175,11 @@
   letter-spacing: .04em; color: var(--c-ink); text-wrap: balance;
 }
 .comic .shout-wrap { align-self: stretch; display: flex; flex-direction: column; gap: 8px; align-items: center; }
-.comic .cast { justify-content: center; flex-wrap: wrap; }
+/* One row however many stand in it (a wrapped second row floated mid-panel): neighbours overlap into the figure
+   box's transparent margin, and a long row shrinks every figure alike. */
+.comic .cast { justify-content: center; gap: 0; }
+.comic .cast > .cc { flex: 0 1 auto; }
+.comic .cast > .cc + .cc { margin-left: -14px; }
 .comic .mono { min-height: 220px; justify-content: center; gap: 14px; }
 @media (prefers-reduced-motion: no-preference) {
   .comic .impact .bb { animation: thud .5s cubic-bezier(.2, 1.6, .4, 1) both; animation-timeline: view(); animation-range: entry 10% cover 35%; }

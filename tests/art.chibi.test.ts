@@ -115,13 +115,16 @@ test('SpineChibiArt：先回靜態圖；播放器載好後才接手，之後的�
   expect(attached.length).toBe(3);
 });
 
-test('SpineChibiArt：沒有小人、配角圓圈、減少動態效果、載入失敗都維持靜態圖', async () => {
+test('SpineChibiArt：等動畫時藏起靜態圖；配角、減少動態效果、載入失敗都顯示靜態圖', async () => {
   const attached: ChibiTarget[] = [];
   const ok = new SpineChibiArt(still, [], async () => ({ attach: t => attached.push(t), dispose: () => {} }));
-  ok.render(req({ chibi: undefined }), 'sm');
-  ok.render(req({ name: '真堂' }), 'sm');                      // side character: a name circle, no image box to swap
+  const waiting = ok.render(req(), 'sm');
+  expect(waiting.classList.contains('wait')).toBe(true);        // hidden until the player swaps in the animation
+  ok.render(req({ chibi: undefined }), 'sm');                    // costume unknown: the player picks one of hers
+  const side = ok.render(req({ name: '真堂' }), 'sm');           // side character: a name circle, no image box to swap
+  expect(side.classList.contains('wait')).toBe(false);
   await flush();
-  expect(attached).toEqual([]);
+  expect(attached.map(t => t.req.chibi)).toEqual(['v2_sd_01ichika_school', 'v2_sd_01']);
 
   vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('reduce') }));
   let loads = 0;
@@ -133,8 +136,10 @@ test('SpineChibiArt：沒有小人、配角圓圈、減少動態效果、載入�
   const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
   const bad = new SpineChibiArt(still, [], async () => { throw new Error('no webgl'); });
   const el = bad.render(req(), 'sm');
+  expect(el.classList.contains('wait')).toBe(true);
   await flush();
   expect(el.querySelector('img.sd')).not.toBeNull();
+  expect(el.classList.contains('wait')).toBe(false);             // no player: the static image shows
   let again = 0;
   const after = new SpineChibiArt(still, [], async () => { again++; throw new Error('x'); });
   after.render(req(), 'sm'); await flush(); after.render(req(), 'sm'); await flush();

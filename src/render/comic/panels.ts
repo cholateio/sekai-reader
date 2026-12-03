@@ -6,6 +6,7 @@ import { stripParen } from '../../scenario/text';
 import type { Panel } from '../../storyboard/types';
 import { h } from '../dom';
 import { bubble, lineEl, speakerKey, speakerSide, type Side } from './bubbles';
+import { splitSpeaker, type Cast, type Member } from './cast';
 import type { UnitFlavor } from './flavor';
 import { shapeFor } from './shape';
 
@@ -14,12 +15,15 @@ export interface PanelCtx {
   lines: Map<number, Line>;
   art: CharacterArt;
   sides: ReturnType<typeof speakerSide>;
+  cast: Cast;
   /** Called on every .pn element so later layers (backgrounds) can decorate it. */
   decorate(el: HTMLElement, p: Panel, part?: number): void;
   flavor?: UnitFlavor | null;
 }
 
 const colorOf = (name: string) => resolveCharacter(name)?.color ?? SIDE_COLOR;
+/** A shout drops its quote marks only when it is one quote: 「嗯！」\n「當然！」 keeps them all. */
+const unquote = (s: string) => (/^「[^「」]*」$/.test(s) ? s.slice(1, -1) : s);
 
 /** Tags a figure with where it stands across the panel (comic.css meets a slanted bottom edge there) and whose
  *  it is (bubble tails aim at it, bubbles.ts). */
@@ -29,29 +33,81 @@ function placed(el: HTMLElement, who: string, side: Side): HTMLElement {
   return el;
 }
 
-function chip(ctx: PanelCtx, line: Line | undefined, side: Side, size: ArtSize = 'sm'): HTMLElement | null {
-  if (!line || !line.who) return null;
-  return placed(ctx.art.render(artRequest(line, side), size), line.who, side);
+/** Member m of line x as a figure. A merged line's face and motion belong to one of its speakers, so its members
+ *  take only the costume. */
+function figure(ctx: PanelCtx, x: Line, m: Member, side: Side, size: ArtSize = 'sm'): HTMLElement {
+  const own = m.name === x.who;
+  const req = own ? { ...artRequest(x, side), chibi: m.chibi } : { name: m.name, face: '', motion: '', mood: null, side, chibi: m.chibi };
+  if (!req.chibi) delete req.chibi;
+  return placed(ctx.art.render(req, size), m.name, side);
 }
 
+/** All of the line's figures in a row. */
+function row(ctx: PanelCtx, line: Line | undefined): HTMLElement[] {
+  const ms = line ? ctx.cast.speakers(line).figures : [];
+  return ms.map((m, k) => figure(ctx, line!, m, rowSide(k, ms.length)));
+}
+
+/** The line's first figure, for panels that show one (namePlates names the rest); null when it has none. */
+function chip(ctx: PanelCtx, line: Line | undefined, side: Side, size: ArtSize = 'sm'): HTMLElement | null {
+  const m = line && ctx.cast.speakers(line).figures[0];
+  return line && m ? figure(ctx, line, m, side, size) : null;
+}
+
+/** Where the k-th of n figures in a row stands: the left half faces right, the right half left (to the middle). */
+const rowSide = (k: number, n: number): Side => (k < Math.floor(n / 2) ? 'l' : n % 2 && k === (n - 1) / 2 ? 'c' : 'r');
+
 function stage(ctx: PanelCtx, L: Line[]): HTMLElement | null {
-  const firsts = new Map<string, Line>();
-  for (const x of L) {
-    const key = String(resolveCharacter(x.who)?.id ?? x.who);
-    if (x.who && !firsts.has(key)) firsts.set(key, x);
+  const firsts = new Map<string, [Line, Member]>();
+  for (const x of L) for (const m of ctx.cast.speakers(x).figures) {
+    const key = `${speakerKey(m.name)}|${m.chibi ?? ''}`;
+    if (!firsts.has(key)) firsts.set(key, [x, m]);
   }
   if (!firsts.size) return null;
-  const byside = (s: Side) => [...firsts.values()].filter(x => ctx.sides.side(x.who) === s).map(x => chip(ctx, x, s));
+  const byside = (s: Side) => [...firsts.values()].filter(([, m]) => ctx.sides.side(m.name) === s).map(([x, m]) => figure(ctx, x, m, s));
   return h('div', { class: 'stage' }, h('span', { class: 'side' }, byside('l')), h('span', { class: 'side' }, byside('r')));
 }
 
+/** Each bubble's speakers (in script order) and which of them have a figure at all; namePlates reads it once the
+ *  panel is assembled and knows who it actually shows. */
+const SPEAKERS = new WeakMap<HTMLElement, { names: string[]; figs: Set<string> }>();
+
 /** A bubble for line `x` of panel `p`, with the shape from the rules (or the board's override). */
 function bub(ctx: PanelCtx, p: Panel, x: Line, side: Side, extra = '', text?: string): HTMLElement {
-  return bubble(x, side, shapeFor(x, p, (p.l ?? []).indexOf(x.r), ctx.flavor), extra, text);
+  const { figures, named } = ctx.cast.speakers(x);
+  const el = bubble(x, side, shapeFor(x, p, (p.l ?? []).indexOf(x.r), ctx.flavor), extra, text, figures[0]?.name);
+  const names = figures.length || named.length ? [...new Set([...figures.map(m => m.name), ...named])] : [];
+  SPEAKERS.set(el, { names, figs: new Set(figures.map(m => m.name)) });
+  return el;
 }
 
 const bubbles = (ctx: PanelCtx, p: Panel, L: Line[], extra = '', side?: Side) =>
   h('div', { class: 'bubbles' }, L.map(x => bub(ctx, p, x, side ?? ctx.sides.side(x.who), extra)));
+
+/**
+ * Names every speaker a bubble's panel (or inset) does not show as a figure on a plate on that bubble: side
+ * characters, 「？？？」, and main characters a one-figure panel had no room for. The plate is not data-r: the line
+ * is the bubble text. A run of bubbles by the same speakers keeps only the first plate.
+ */
+function namePlates(box: HTMLElement) {
+  let prev: { el: Element; who: string } | null = null;
+  const mono = box.classList.contains('mono');
+  for (const bb of box.querySelectorAll<HTMLElement>('.bb')) {
+    const info = SPEAKERS.get(bb);
+    if (!info?.names.length) continue;
+    const inset = bb.closest('.inset');
+    const shown = new Set([...box.querySelectorAll<HTMLElement>('.cc')].filter(c => c.closest('.inset') === inset).map(c => c.dataset.who));
+    // Monologue panels never show figures by design: only speakers who have none anywhere are named there.
+    const text = info.names.filter(n => !(info.figs.has(n) && (mono || shown.has(speakerKey(n))))).join('、');
+    // Same plate is not enough: 「一歌、真堂」 then 「咲希、真堂」 both name 真堂 but are different speakers.
+    const who = info.names.join('、');
+    const run = prev?.el === bb.previousElementSibling && prev?.who === who;
+    prev = { el: bb, who };
+    if (!text || run) continue;
+    bb.classList.add('named');
+    bb.prepend(h('span', { class: 'np' }, text));   // first, so a screen reader says who before what
+  }
+}
 
 export function buildPanel(p: Panel, ctx: PanelCtx): HTMLElement {
   const L = (p.l ?? []).map(r => ctx.lines.get(r)).filter((x): x is Line => !!x);
@@ -59,6 +115,7 @@ export function buildPanel(p: Panel, ctx: PanelCtx): HTMLElement {
   const tone = p.tone === 'serious' ? ' serious' : '';
   const pn = (cls: string, ...kids: Parameters<typeof h>[2][]) => {
     const el = h('div', { class: `pn ${cls}`.trim() }, ...kids);
+    namePlates(el);
     ctx.decorate(el, p);
     return el;
   };
@@ -79,7 +136,8 @@ export function buildPanel(p: Panel, ctx: PanelCtx): HTMLElement {
         L.map(x => [h('small', {}, `${x.who || '旁白'} 唸出的內容`), lineEl('span', 'itext', x)])));
     case 'close': {
       // The close-up figure always sits on the left of the grid, so tails point left.
-      const el = pn(`closeup${tone}`, chip(ctx, L[0], 'l', 'lg'), bubbles(ctx, p, L, '', 'l'));
+      const fig = chip(ctx, L[0], 'l', 'lg');
+      const el = pn(`closeup${fig ? '' : ' nofig'}${tone}`, fig, bubbles(ctx, p, L, '', 'l'));
       el.style.setProperty('--hue', colorOf(L[0]?.who ?? ''));
       if (p.fx === 'blush') el.append(h('span', { class: 'fx blush', 'aria-hidden': 'true' }, '///'));
       return el;
@@ -101,6 +159,7 @@ export function buildPanel(p: Panel, ctx: PanelCtx): HTMLElement {
         const side: Side = k ? 'r' : 'l';
         const el = h('div', { class: `pn half half-${side}` }, h('div', { class: 'bubbles' }, bub(ctx, p, x, side)),
           h('div', { class: `stage stage-${side}` }, chip(ctx, x, side)));
+        namePlates(el);
         ctx.decorate(el, p, k);
         return el;
       }));
@@ -114,12 +173,14 @@ export function buildPanel(p: Panel, ctx: PanelCtx): HTMLElement {
     case 'split':
       return h('div', { class: 'split' }, L.map((x, k) => {
         const el = h('div', { class: 'pn half' }, bub(ctx, p, x, 'c'), h('div', { class: 'center' }, chip(ctx, x, 'c', 'md')));
+        namePlates(el);
         ctx.decorate(el, p, k);
         return el;
       }));
     case 'impact':
       return pn('impact', p.sfx ? h('span', { class: 'sfx', 'aria-hidden': 'true' }, p.sfx) : null,
-        L.map(x => bub(ctx, p, x, 'c', ' huge')), h('div', { class: 'center' }, chip(ctx, L[0], 'c')));
+        // Every figure of the line: 「鏡音連、鏡音連」 is two of him meeting.
+        L.map(x => bub(ctx, p, x, 'c', ' huge')), h('div', { class: 'center cast' }, row(ctx, L[0])));
     case 'reveal': {
       const x = L[0];
       const m = x ? (p.big === 'num' ? x.body.match(/\d[\d,]{2,}/) : p.big === 'quote' ? x.body.match(/「([^」]+)」/) : null) : null;
@@ -128,15 +189,16 @@ export function buildPanel(p: Panel, ctx: PanelCtx): HTMLElement {
         L.map(y => bub(ctx, p, y, 'c', ' small')), chip(ctx, x, 'c'));
     }
     case 'shout': {
-      const names = p.cast?.length ? p.cast : [...new Set(L.map(x => x.who).filter(Boolean))];
+      const r = L[0]?.r ?? 0;
+      // Board casts can merge names too (「笑夢、穗波」).
+      const names = p.cast?.length ? p.cast.flatMap(splitSpeaker) : [...new Set(L.flatMap(x => x.who ? splitSpeaker(x.who) : []))];
+      // Figures only for names that get one; the rest are named on the bubbles.
+      const members = names.map((n, k) => ctx.cast.member(n, r, names.slice(0, k).filter(o => o === n).length)).filter((m): m is Member => !!m);
+      const none = { r, who: '' } as Line;
       return pn('shout-pn', h('div', { class: 'shout-wrap' },
-        L.map(x => bub(ctx, p, x, 'c', ' huge', x.body.replace(/^「|」$/g, '')))),
+        L.map(x => bub(ctx, p, x, 'c', ' huge', unquote(x.body)))),
         // A row of figures: the left half faces right, the right half faces left (towards the middle).
-        h('div', { class: 'cast' }, names.map((n, k) => {
-          const side: Side = k < Math.floor(names.length / 2) ? 'l' : names.length % 2 && k === (names.length - 1) / 2 ? 'c' : 'r';
-          const x = L.find(y => y.who === n);
-          return placed(ctx.art.render(x ? { ...artRequest(x, side), face: '', mood: null } : { name: n, face: '', motion: '', mood: null, side }, 'sm'), n, side);
-        })));
+        h('div', { class: 'cast' }, members.map((m, k) => figure(ctx, none, m, rowSide(k, members.length)))));
     }
     case 'mono':
       return pn('mono', h('div', { class: 'bubbles' },

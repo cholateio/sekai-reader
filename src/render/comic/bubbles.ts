@@ -38,13 +38,14 @@ const TAILLESS: ReadonlySet<BubbleShape> = new Set(['box', 'cut', 'shout']);
  * Text lives in normal DOM (.bt); the outline is an SVG (.bo) behind it, drawn later by fitBubbles once the
  * text box has a size. Tests count data-r, so the SVG must never carry text.
  */
-export function bubble(line: Line, side: Side, shape: BubbleShape, extra = '', text: string = line.body): HTMLElement {
+/** aimAt: whose figure the tail aims at (the line's speaker by default; one member of a merged speaker). */
+export function bubble(line: Line, side: Side, shape: BubbleShape, extra = '', text: string = line.body, aimAt: string = line.who): HTMLElement {
   const svg = document.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('class', 'bo');
   svg.setAttribute('aria-hidden', 'true');
   return h('div', {
     class: `bb bb-${shape} ${side}${extra}`, 'data-r': line.r, 'data-seed': line.r,
-    'data-tail': TAILLESS.has(shape) ? 'none' : side, 'data-who': line.who ? speakerKey(line.who) : null,
+    'data-tail': TAILLESS.has(shape) ? 'none' : side, 'data-who': aimAt ? speakerKey(aimAt) : null,
   }, svg, h('span', { class: 'bt' }, text));
 }
 

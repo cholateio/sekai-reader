@@ -155,3 +155,32 @@ test('同一頁第二套服裝沿用第一套的骨架解析，不再解析一�
   await tick();
   expect(b.host.querySelector('canvas.sd')).not.toBeNull();
 });
+
+test('服裝還沒上線：改用同角色已上線的另一套；同角色都沒有就顯示靜態圖', async () => {
+  const p = createPlayer({ ...SRC, available: new Set(['v2_sd_01ichika_school']) }, new Map());
+  await Promise.resolve();
+  h.binary[0].ok();
+  const player = await p;
+  const a = target(), b = target();
+  a.host.classList.add('wait'); b.host.classList.add('wait');
+  player.attach({ ...a, req: { ...a.req, chibi: 'v2_sd_01ichika_casual' } });
+  player.attach({ ...b, req: { ...b.req, name: '咲希', chibi: 'v2_sd_02saki_school' } });
+  await tick();
+  expect(h.atlases).toEqual(['v2_sd_01ichika_school/sekai_atlas.atlas.txt']);
+  expect(a.host.classList.contains('wait')).toBe(true);    // still hidden: its animation is on the way
+  expect(b.host.classList.contains('wait')).toBe(false);   // nothing to play: the static image shows
+});
+
+test('WebGL 掉了：換回靜態圖的人物不再隱藏', async () => {
+  const p = createPlayer(SRC, new Map());
+  await Promise.resolve();
+  h.binary[0].ok();
+  const player = await p;
+  const t = target();
+  t.host.classList.add('wait');
+  player.attach(t);
+  await tick();
+  h.canvas!.dispatchEvent(new Event('webglcontextlost'));
+  expect(t.host.querySelector('img.sd')).toBe(t.img);
+  expect(t.host.classList.contains('wait')).toBe(false);
+});

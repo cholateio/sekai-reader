@@ -1,12 +1,17 @@
-// Spine chibis (spec 2026-11-18). Every figure renders as the static image first; once the page has painted,
-// the player module (and with it spine-webgl and the 2.3 MB skeleton) loads and swaps each image for an animated
-// canvas of the same size. Anything missing (no chibi for this line, no WebGL, reduced motion, a load error) leaves
-// the static image in place.
+// Spine chibis (spec 2026-11-18). Every figure renders as the static image, hidden (class WAIT, comic.css) so the
+// reader never sees it turn into the animation (owner 2026-12-04); once the page has painted, the player module
+// (and with it spine-webgl and the 2.3 MB skeleton) loads and swaps each image for an animated canvas of the same
+// box. Anything missing (no chibi, no WebGL, a load error) shows the static image instead; reduced motion never hides it.
+import { resolveCharacter } from '../data/characters';
 import type { Line } from '../scenario/types';
 import type { ArtRequest, ArtSize, CharacterArt } from './CharacterArt';
 import { episodeKinds, type Kind } from './chibiPose';
 
+/** req.chibi: the set to play, or just `v2_sd_NN` when only the character is known (the player then picks one of
+ *  that character's deployed sets). */
 export interface ChibiTarget { host: HTMLElement; img: HTMLImageElement; req: ArtRequest & { chibi: string }; size: ArtSize }
+/** On a figure's host while its static image waits for the animation. */
+export const WAIT = 'wait';
 /** attach ignores a target whose chibi set is not available; dispose frees the WebGL context (idempotent). */
 export interface ChibiPlayer { attach(t: ChibiTarget): void; dispose(): void }
 export interface ChibiSource {
@@ -39,8 +44,11 @@ export class SpineChibiArt implements CharacterArt {
     const host = this.fallback.render(req, size);
     const img = host.querySelector<HTMLImageElement>('img.sd');
     // Only figures that already reserve the image box are upgraded, so the swap never moves the layout.
-    if (this.failed || this.signal?.aborted || !img || !req.chibi || reducedMotion()) return host;
-    const t: ChibiTarget = { host, img, req: req as ChibiTarget['req'], size };
+    const id = resolveCharacter(req.name)?.id;
+    const chibi = req.chibi ?? (id ? `v2_sd_${String(id).padStart(2, '0')}` : undefined);
+    if (this.failed || this.signal?.aborted || !img || !chibi || reducedMotion()) return host;
+    host.classList.add(WAIT);
+    const t: ChibiTarget = { host, img, req: { ...req, chibi }, size };
     if (this.player) this.player.attach(t);
     else { this.pending.push(t); this.start(); }
     return host;
@@ -59,7 +67,7 @@ export class SpineChibiArt implements CharacterArt {
         for (const t of this.pending.splice(0)) p.attach(t);
       }, err => {
         this.failed = true;
-        this.pending.length = 0;
+        for (const t of this.pending.splice(0)) t.host.classList.remove(WAIT);
         if (!this.signal?.aborted) console.warn('chibi player unavailable, keeping static images', err);
       });
     };

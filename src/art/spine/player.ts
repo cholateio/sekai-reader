@@ -36,7 +36,7 @@ import {
 } from '@esotericsoftware/spine-webgl';
 import type { ArtSize } from '../CharacterArt';
 import { MIX, mirrored, pickAnimations, startPose, type Kind } from '../chibiPose';
-import type { ChibiPlayer, ChibiSource, ChibiTarget } from '../SpineChibiArt';
+import { WAIT, type ChibiPlayer, type ChibiSource, type ChibiTarget } from '../SpineChibiArt';
 import { reskin } from './reskin';
 
 const SKELETON = 'v2_sd_main.skel';
@@ -58,6 +58,9 @@ interface Figure {
 }
 
 const promise = <T>(f: (ok: (v: T) => void, err: (e: unknown) => void) => void) => new Promise<T>(f);
+/** SpineChibiArt hides the static image while the animation loads; a figure that will not animate shows it. */
+const reveal = (t: ChibiTarget) => t.host.classList.remove(WAIT);
+const CHARACTER = /^v2_sd_\d{2}/;
 
 /** signal: the page's lifetime; abort frees the WebGL context even while the skeleton is still loading. */
 export async function createPlayer(src: ChibiSource, kinds: Map<string, Kind>, framing = { upper: UPPER, headroom: HEADROOM }, signal?: AbortSignal): Promise<ChibiPlayer> {
@@ -96,7 +99,10 @@ export async function createPlayer(src: ChibiSource, kinds: Map<string, Kind>, f
   // the first await so a loss during the skeleton download is not missed.
   gl_canvas.addEventListener('webglcontextlost', () => {
     lost = true;
-    for (const f of figures.splice(0)) if (f.canvas.parentNode) f.canvas.replaceWith(f.t.img);
+    for (const f of figures.splice(0)) {
+      if (f.canvas.parentNode) f.canvas.replaceWith(f.t.img);
+      reveal(f.t);
+    }
     dispose();
   });
   signal?.addEventListener('abort', dispose, { once: true });
@@ -183,13 +189,21 @@ export async function createPlayer(src: ChibiSource, kinds: Map<string, Kind>, f
     else last = 0;
   }
   const kick = () => { if (!raf && !lost) raf = requestAnimationFrame(tick); };
+  /** The requested set, else another deployed costume of the same character (the lane fetches a few sets an
+   *  hour; a costume not here yet should not leave the old static image in an animated page). */
+  const pick = (want: string): string | undefined => {
+    if (src.available.has(want)) return want;
+    const who = CHARACTER.exec(want)?.[0];
+    return who ? [...src.available].filter(n => n.startsWith(who)).sort()[0] : undefined;
+  };
 
   return {
     dispose,
     attach(t) {
-      if (lost || !src.available.has(t.req.chibi)) return;
-      setOf(t.req.chibi).then(set => {
-        if (lost || !t.host.isConnected) return;
+      const chibi = pick(t.req.chibi);
+      if (lost || !chibi) { reveal(t); return; }
+      setOf(chibi).then(set => {
+        if (lost || !t.host.isConnected) { reveal(t); return; }
         const w = Math.round(WIDTH[t.size] * dpr), h = Math.round(WIDTH[t.size] * ASPECT * dpr);
         const canvas = document.createElement('canvas');
         canvas.width = w;
@@ -198,23 +212,26 @@ export async function createPlayer(src: ChibiSource, kinds: Map<string, Kind>, f
         canvas.setAttribute('role', 'img');
         canvas.setAttribute('aria-label', t.img.alt);
         const ctx = canvas.getContext('2d');
-        if (!ctx) return;
+        if (!ctx) { reveal(t); return; }
         const skeleton = new Skeleton(set.data);
-        if (mirrored(t.req.side, t.req.chibi, src.noflip)) skeleton.scaleX = -1;
+        if (mirrored(t.req.side, chibi, src.noflip)) skeleton.scaleX = -1;
         skeleton.setToSetupPose();
         skeleton.updateWorldTransform();
         const off = new Vector2(), size = new Vector2();
         skeleton.getBounds(off, size, []);
         const cropH = size.y * framing.upper;
         const top = off.y + size.y * (1 + framing.headroom);
-        const { once, idle } = pickAnimations(set.anims, t.req.chibi, t.req.motion, t.req.mood, kinds);
+        const { once, idle } = pickAnimations(set.anims, chibi, t.req.motion, t.req.mood, kinds);
         const f: Figure = {
           t, canvas, ctx, w, h, skeleton, state: new AnimationState(set.stateData), pma: set.pma,
           cam: { x: off.x + size.x / 2, y: top - cropH / 2, zoom: cropH / h }, once, idle, shown: false, visible: false,
         };
         figures.push(f);
         observer.observe(t.host);
-      }, err => { if (!lost) console.warn(`chibi ${t.req.chibi} failed to load; keeping the static image`, err); });
+      }, err => {
+        reveal(t);
+        if (!lost) console.warn(`chibi ${chibi} failed to load; keeping the static image`, err);
+      });
     },
   };
 }

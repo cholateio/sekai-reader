@@ -6,6 +6,7 @@ import { fitBubbles, speakerSide, type FitOpts } from './bubbles';
 import { backgroundLayer, camFor, panelBg } from './background';
 import type { UnitFlavor } from './flavor';
 import { applyEdges } from './layout';
+import { castOf } from './cast';
 import { buildPanel, type PanelCtx } from './panels';
 import './comic.css';
 
@@ -18,7 +19,7 @@ export interface ComicOptions {
 export function renderComic(ep: Episode, board: Storyboard, art: CharacterArt, opts: ComicOptions): HTMLElement {
   const out = h('div', { class: 'comic' });
   const ctx: PanelCtx = {
-    ep, art, lines: new Map(ep.lines.map(l => [l.r, l])), sides: speakerSide(),
+    ep, art, lines: new Map(ep.lines.map(l => [l.r, l])), sides: speakerSide(), cast: castOf(ep),
     decorate: () => {},
     flavor: opts.unit ?? null,
   };

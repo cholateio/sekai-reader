@@ -22,10 +22,14 @@ test('沒有名字下標與表情標籤', () => {
   expect(root.querySelector('.cc > span, .md-mood, .mood, .who-note')).toBeNull();
   expect(root.textContent).not.toContain('微笑');
 });
-test('主角是小人圖、配角是圓圈', () => {
+test('主角是小人圖；配角沒有圖，名字掛在對話框名牌上', () => {
   const root = render();
   expect(root.querySelector('img.sd[src="/sd/chr_sd_01_01.webp"]')).not.toBeNull();
-  expect([...root.querySelectorAll('.circle')].map(e => e.textContent)).toContain('真堂');
+  expect(root.querySelector('.circle')).toBeNull();
+  const plates = [...root.querySelectorAll('.bb.named .np')];
+  expect(plates.map(e => e.textContent)).toContain('真堂');
+  expect(plates.every(e => !e.hasAttribute('data-r'))).toBe(true);
+  expect(root.querySelector('.cc[data-who="真堂"]')).toBeNull();
 });
 test('根元素與格子數', () => {
   const root = render();
@@ -230,4 +234,83 @@ test('每個人物帶說話者鍵與站位（尾巴與斜邊下緣用）', () =>
   const whos = new Set([...root.querySelectorAll<HTMLElement>('.bb[data-who]')].map(b => b.dataset.who));
   // Shout casts may list people who do not speak in that panel; every other figure belongs to a speaker.
   for (const f of figs.filter(x => !x.closest('.cast'))) expect(whos.has(f.dataset.who)).toBe(true);
+});
+
+test('合併的說話者：主要角色各自站出來，配角掛名牌；群像格不畫配角', () => {
+  const e = syntheticEpisode();
+  const merged = e.lines.find(l => l.r === 3)!;               // 「眾人」 in a close-up
+  merged.who = '咲希、真堂';
+  const b = syntheticBoard();
+  b.panels[1] = { t: 'talk', l: [0, 3] };
+  b.panels[3] = { t: 'shout', l: [], cast: ['一歌', '真堂', '咲希'] };
+  const root = renderComic(e, b, art, opts);
+  const talk = root.querySelectorAll('.pn')[1];
+  expect([...talk.querySelectorAll('.cc')].map(c => (c as HTMLElement).dataset.who)).toEqual(['1', '2']);
+  expect(talk.querySelector('[data-r="3"] .np')!.textContent).toBe('真堂');
+  expect(talk.querySelector<HTMLElement>('.bb[data-r="3"]')!.dataset.who).toBe('2');   // the tail aims at 咲希
+  const shout = root.querySelector('.shout-pn')!;
+  expect([...shout.querySelectorAll('.cc')].map(c => [(c as HTMLElement).dataset.who, c.classList.contains('at-l') ? 'l' : 'r'])).toEqual([['1', 'l'], ['2', 'r']]);
+  expect(rsOf(root).sort((x, y) => x - y)).toEqual(e.lines.map(l => l.r).sort((x, y) => x - y));
+});
+
+test('合喊：只有一段引號才去掉括號，多段時全部保留', () => {
+  const e = syntheticEpisode();
+  e.lines.find(l => l.r === 3)!.body = '「嗯！」\n「當然！」';
+  e.lines.find(l => l.r === 0)!.body = '「上吧！」';
+  const b = syntheticBoard();
+  b.panels[1] = { t: 'shout', l: [0, 3], cast: ['一歌'] };
+  b.panels[3] = { t: 'talk', l: [] };
+  const root = renderComic(e, b, art, opts);
+  expect(root.querySelector('.bb[data-r="3"] .bt')!.textContent).toBe('「嗯！」\n「當然！」');
+  expect(root.querySelector('.bb[data-r="0"] .bt')!.textContent).toBe('上吧！');
+});
+
+test('衝擊格：合併台詞的每個人都站出來，面向中間', () => {
+  const e = syntheticEpisode();
+  e.lines.find(l => l.r === 3)!.who = '一歌、一歌';
+  const b = syntheticBoard();
+  b.panels[3] = { t: 'impact', l: [3] };
+  const root = renderComic(e, b, art, opts);
+  const figs = [...root.querySelectorAll('.pn.impact .cc')] as HTMLElement[];
+  expect(figs.map(f => [f.dataset.who, f.classList.contains('at-l') ? 'l' : f.classList.contains('at-r') ? 'r' : 'c'])).toEqual([['1', 'l'], ['1', 'r']]);
+});
+
+test('同一格同一位配角連說兩句：名牌只掛在第一句', () => {
+  const e = syntheticEpisode();
+  for (const r of [0, 3]) e.lines.find(l => l.r === r)!.who = '真堂';
+  const b = syntheticBoard();
+  b.panels[1] = { t: 'talk', l: [0, 3] };
+  b.panels[3] = { t: 'talk', l: [] };
+  const root = renderComic(e, b, art, opts);
+  const pn = root.querySelectorAll('.pn')[1];
+  expect([...pn.querySelectorAll('.bb')].map(bb => bb.querySelector('.np')?.textContent ?? null)).toEqual(['真堂', null]);
+});
+
+test('分鏡群像名單裡的合併名字（「一歌、咲希」）也拆開畫出', () => {
+  const b = syntheticBoard();
+  b.panels[4] = { t: 'shout', l: [], cast: ['一歌、咲希', '真堂'] };
+  const root = renderComic(ep, b, art, opts);
+  expect([...root.querySelectorAll('.shout-pn .cc')].map(c => (c as HTMLElement).dataset.who)).toEqual(['1', '2']);
+});
+
+test('只畫一人的格子：合併台詞沒畫出來的主要角色寫在名牌上', () => {
+  const e = syntheticEpisode();
+  e.lines.find(l => l.r === 3)!.who = '一歌、咲希、真堂';
+  const root = renderComic(e, syntheticBoard(), art, opts);   // line 3 is a close-up
+  const close = root.querySelector('.closeup')!;
+  expect([...close.querySelectorAll('.cc')].map(c => (c as HTMLElement).dataset.who)).toEqual(['1']);
+  expect(close.querySelector('.bb[data-r="3"] .np')!.textContent).toBe('咲希、真堂');
+  expect(close.querySelector('.bb[data-r="3"]')!.firstElementChild!.classList.contains('np')).toBe(true);
+});
+
+test('相鄰兩句名牌文字相同但說話者不同：兩句都掛名牌', () => {
+  const e = syntheticEpisode();
+  e.lines.find(l => l.r === 0)!.who = '一歌、真堂';
+  e.lines.find(l => l.r === 3)!.who = '咲希、真堂';
+  const b = syntheticBoard();
+  b.panels[1] = { t: 'talk', l: [0, 3] };
+  b.panels[3] = { t: 'talk', l: [] };
+  const root = renderComic(e, b, art, opts);
+  const pn = root.querySelectorAll('.pn')[1];
+  expect([...pn.querySelectorAll('.bb')].map(bb => bb.querySelector('.np')?.textContent ?? null)).toEqual(['真堂', '真堂']);
 });
