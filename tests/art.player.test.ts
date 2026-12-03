@@ -8,6 +8,7 @@ const h = vi.hoisted(() => ({
   atlases: [] as string[],
   freed: [] as string[],
   mixes: [] as number[],
+  parses: 0,
 }));
 
 vi.mock('@esotericsoftware/spine-webgl', () => {
@@ -22,7 +23,7 @@ vi.mock('@esotericsoftware/spine-webgl', () => {
     require() { return new Uint8Array(); }
     dispose() { h.freed.push('assets'); }
   }
-  class SkeletonBinary { readSkeletonData() { return { animations: [{ name: 'v2_pose_default' }] }; } }
+  class SkeletonBinary { readSkeletonData() { h.parses++; return { animations: [{ name: 'v2_pose_default' }], skins: [], defaultSkin: null }; } }
   class Skeleton {
     scaleX = 1;
     setToSetupPose() {} updateWorldTransform() {}
@@ -40,7 +41,7 @@ import type { ChibiTarget } from '../src/art/SpineChibiArt';
 
 let ioCallback: ((e: { target: Element; isIntersecting: boolean }[]) => void) | null = null;
 beforeEach(() => {
-  h.canvas = null; h.mixes.length = 0; h.binary.length = 0; h.atlases.length = 0; h.freed.length = 0; ioCallback = null;
+  h.canvas = null; h.mixes.length = 0; h.parses = 0; h.binary.length = 0; h.atlases.length = 0; h.freed.length = 0; ioCallback = null;
   vi.stubGlobal('IntersectionObserver', class {
     constructor(cb: typeof ioCallback) { ioCallback = cb; }
     observe() {} unobserve() {} disconnect() {}
@@ -137,4 +138,20 @@ test('沒有在清單裡的小人不載入', async () => {
   player.attach({ ...t, req: { ...t.req, chibi: 'v2_sd_02saki_school' } });
   await tick();
   expect(h.atlases).toEqual([]);
+});
+
+test('同一頁第二套服裝沿用第一套的骨架解析，不再解析一次', async () => {
+  const p = createPlayer({ ...SRC, available: new Set(['v2_sd_01ichika_school', 'v2_sd_02saki_school']) }, new Map());
+  await Promise.resolve();
+  h.binary[0].ok();
+  const player = await p;
+  const a = target(), b = target();
+  player.attach(a);
+  player.attach({ ...b, req: { ...b.req, chibi: 'v2_sd_02saki_school' } });
+  await tick();
+  expect(h.atlases).toEqual(['v2_sd_01ichika_school/sekai_atlas.atlas.txt', 'v2_sd_02saki_school/sekai_atlas.atlas.txt']);
+  expect(h.parses).toBe(1);
+  ioCallback!([{ target: a.host, isIntersecting: true }, { target: b.host, isIntersecting: true }]);
+  await tick();
+  expect(b.host.querySelector('canvas.sd')).not.toBeNull();
 });

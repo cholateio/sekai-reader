@@ -37,6 +37,7 @@ import {
 import type { ArtSize } from '../CharacterArt';
 import { MIX, mirrored, pickAnimations, startPose, type Kind } from '../chibiPose';
 import type { ChibiPlayer, ChibiSource, ChibiTarget } from '../SpineChibiArt';
+import { reskin } from './reskin';
 
 const SKELETON = 'v2_sd_main.skel';
 const FPS = 30;
@@ -112,12 +113,16 @@ export async function createPlayer(src: ChibiSource, kinds: Map<string, Kind>, f
   if (lost) { dispose(); throw new Error('chibi player ended while loading the skeleton (context lost or page left)'); }
 
   const sets = new Map<string, Promise<SetData>>();
+  // The first costume parsed on this page; later costumes reuse it (reskin.ts). Lives and dies with this player.
+  let base: SkeletonData | null = null;
   const setOf = (name: string) => {
     let p = sets.get(name);
     if (!p) {
       p = promise<TextureAtlas>((ok, err) => assets.loadTextureAtlas(`${name}/sekai_atlas.atlas.txt`, (_p, a) => ok(a), (_p, e) => err(new Error(e))))
         .then(atlas => {
-          const data = new SkeletonBinary(new AtlasAttachmentLoader(atlas)).readSkeletonData(assets.require(SKELETON) as Uint8Array);
+          const data = (base && reskin(base, atlas))
+            ?? new SkeletonBinary(new AtlasAttachmentLoader(atlas)).readSkeletonData(assets.require(SKELETON) as Uint8Array);
+          base ??= data;
           const stateData = new AnimationStateData(data);
           stateData.defaultMix = MIX;
           return { data, stateData, pma: atlas.pages[0]?.pma ?? true, anims: data.animations.map(a => a.name) };
