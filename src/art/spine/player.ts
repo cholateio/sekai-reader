@@ -35,7 +35,7 @@ import {
   Skeleton, SkeletonBinary, Vector2, type SkeletonData, type TextureAtlas,
 } from '@esotericsoftware/spine-webgl';
 import type { ArtSize } from '../CharacterArt';
-import { mirrored, pickAnimations, startPose, type Kind } from '../chibiPose';
+import { MIX, mirrored, pickAnimations, startPose, type Kind } from '../chibiPose';
 import type { ChibiPlayer, ChibiSource, ChibiTarget } from '../SpineChibiArt';
 
 const SKELETON = 'v2_sd_main.skel';
@@ -118,7 +118,9 @@ export async function createPlayer(src: ChibiSource, kinds: Map<string, Kind>, f
       p = promise<TextureAtlas>((ok, err) => assets.loadTextureAtlas(`${name}/sekai_atlas.atlas.txt`, (_p, a) => ok(a), (_p, e) => err(new Error(e))))
         .then(atlas => {
           const data = new SkeletonBinary(new AtlasAttachmentLoader(atlas)).readSkeletonData(assets.require(SKELETON) as Uint8Array);
-          return { data, stateData: new AnimationStateData(data), pma: atlas.pages[0]?.pma ?? true, anims: data.animations.map(a => a.name) };
+          const stateData = new AnimationStateData(data);
+          stateData.defaultMix = MIX;
+          return { data, stateData, pma: atlas.pages[0]?.pma ?? true, anims: data.animations.map(a => a.name) };
         });
       sets.set(name, p);
     }

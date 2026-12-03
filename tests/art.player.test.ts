@@ -7,6 +7,7 @@ const h = vi.hoisted(() => ({
   binary: [] as { ok: () => void; err: (p: string, e: string) => void }[],
   atlases: [] as string[],
   freed: [] as string[],
+  mixes: [] as number[],
 }));
 
 vi.mock('@esotericsoftware/spine-webgl', () => {
@@ -27,8 +28,8 @@ vi.mock('@esotericsoftware/spine-webgl', () => {
     setToSetupPose() {} updateWorldTransform() {}
     getBounds(off: { x: number; y: number }, size: { x: number; y: number }) { off.x = -50; off.y = 0; size.x = 100; size.y = 200; }
   }
-  class AnimationState { setAnimation() {} addAnimation() {} update() {} apply() {} }
-  class AnimationStateData {}
+  class AnimationState { constructor(d: { defaultMix: number }) { h.mixes.push(d.defaultMix); } setAnimation() {} addAnimation() {} update() {} apply() {} }
+  class AnimationStateData { defaultMix = 0; }
   class AtlasAttachmentLoader {}
   class Vector2 { x = 0; y = 0; }
   return { ManagedWebGLRenderingContext, SceneRenderer, AssetManager, SkeletonBinary, Skeleton, AnimationState, AnimationStateData, AtlasAttachmentLoader, Vector2 };
@@ -39,7 +40,7 @@ import type { ChibiTarget } from '../src/art/SpineChibiArt';
 
 let ioCallback: ((e: { target: Element; isIntersecting: boolean }[]) => void) | null = null;
 beforeEach(() => {
-  h.canvas = null; h.binary.length = 0; h.atlases.length = 0; h.freed.length = 0; ioCallback = null;
+  h.canvas = null; h.mixes.length = 0; h.binary.length = 0; h.atlases.length = 0; h.freed.length = 0; ioCallback = null;
   vi.stubGlobal('IntersectionObserver', class {
     constructor(cb: typeof ioCallback) { ioCallback = cb; }
     observe() {} unobserve() {} disconnect() {}
@@ -114,6 +115,7 @@ test('掉了之後再加的角色不載入；掉之前已換成動畫的，換�
   await tick();
   expect(t.host.querySelector('canvas.sd')).not.toBeNull();
   expect(t.host.querySelector('img.sd')).toBeNull();
+  expect(h.mixes).toEqual([0.2]);   // emotion -> idle crossfades instead of snapping
 
   h.canvas!.dispatchEvent(new Event('webglcontextlost'));
   expect(t.host.querySelector('img.sd')).toBe(t.img);

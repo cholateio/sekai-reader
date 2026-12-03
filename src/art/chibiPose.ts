@@ -69,6 +69,10 @@ export interface Track {
   addAnimation(track: number, name: string, loop: boolean, delay: number): unknown;
 }
 
+/** Seconds the emotion crossfades into the idle. Without it the switch is a one-frame snap: measured 10-38 units
+ *  of bone travel in one frame against a usual 1-2 (owner saw the figures "jump", 2026-12-03). */
+export const MIX = 0.2;
+
 /** Emotion once, then the idle looping; when they are the same animation (only an idle or the default pose
  *  exists) it simply loops, so the figure never freezes after one play. */
 export function startPose(state: Track, p: { once: string; idle: string }): void {
