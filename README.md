@@ -1,43 +1,61 @@
-# SEKAI Story Reader
+# SEKAI 劇情閱讀器
 
-You want to catch up on a Project SEKAI (Traditional Chinese server) event story without opening the game and tapping through every line. Open the reader on your phone and each episode scrolls by as a vertical comic: real backgrounds, slanted manga panels and speech bubbles with the original dialogue.
+想補《世界計畫 繽紛舞台！ feat. 初音未來》台服的活動劇情，又不想開遊戲一句一句點？用手機打開這個網站，每一話都會變成往下滑的直式漫畫：遊戲裡的背景、斜切的漫畫分格、八種對話框，角色是會動的 Spine 小人，台詞一字不改。
 
-![The reader's share card: the title 「SEKAI 劇情閱讀器」 next to a column of slanted comic panels with empty speech bubbles](static/og.png)
+**網站：<https://sekai-reader.pages.dev>**
 
-- **AI-directed panels**: an AI director picks each panel's type, framing and slant; the dialogue is always the original text, referenced by line number only.
-- **Manga vocabulary**: eight bubble shapes chosen from the line itself, focus and speed lines, sound effects and slanted gutters of equal width.
-- **Every line, once**: automated tests check that every line of an episode is rendered exactly once, in order.
-- **The whole library**: Taiwan-server events from the first one onward, searchable by title or character and filterable by unit, and the reader remembers where you stopped.
+![分享卡：標題「SEKAI 劇情閱讀器」旁邊是一列斜切的漫畫分格與空白對話框](static/og.png)
 
-Events the Taiwan server has not released in Chinese yet are listed as 「尚未提供」 until their files appear.
+## 特色
 
-## How it works
+- **AI 分鏡**：每一話由 Claude 擔任分鏡導演，決定格子類型、取景和斜切角度。分鏡檔只記行號，台詞永遠是原文，不經 AI 改寫。
+- **漫畫語彙**：對話框形狀依台詞本身決定（喊叫、悄悄話、內心話、電話⋯⋯），搭配集中線、速度線、擬聲字和等寬的斜切格線。
+- **動態小人**：角色用遊戲的 Spine 小人，穿著該期活動的服裝；每句先演一次對應情緒的動作再回到待機，站在格子左側的人會轉身面向中間。沒有小人的配角，名字掛在對話框上。
+- **完整書庫**：台服第一期活動至今，可依標題或角色搜尋、依團體篩選；記得每一話讀到哪裡，還有深色模式和黑白漫畫模式。
+- **每句剛好一次**：自動測試檢查每一話的每一句台詞都依序出現、而且只出現一次。
+
+只有在台服已經結束的活動才會上架；官方二創規範不允許公開進行中活動的完整劇情。
+
+## 怎麼運作
 
 ```
-Taiwan-server event list ──► fetch one event's script and images per hour ──► private R2 store
-.asset script ──► episode JSON ──────────┐
-storyboard (line numbers only) ──────────┼──► comic renderer ──► static pages on Cloudflare Pages
-backgrounds + chibi images ──────────────┘
+台服活動目錄 ──► 每小時最多抓一期的劇本與圖片 ──► 私有 R2 儲存
+.asset 劇本 ──► 話數 JSON ────────────┐
+分鏡（只有行號，Claude 批次產生）──────┼──► 漫畫渲染器 ──► Cloudflare Pages 上的靜態網頁
+背景、橫幅、Spine 小人 ────────────────┘
 ```
 
-There is no server and no database behind the page: an hourly GitHub Actions run fetches new events, asks Claude to storyboard new episodes, and uploads plain files.
+網頁背後沒有伺服器，也沒有資料庫。每小時由 Cloudflare Worker 啟動一次 GitHub Actions：抓新活動、請 Claude 替新的話數分鏡、建置後上傳純靜態檔案。程式碼推上 main 之後，下一輪就會自己部署。
 
-## Install
+幾個做法上的重點：
 
-You need only a phone or desktop browser.
+- **對來源站很客氣**：一輪最多一期活動、40 個請求、間隔至少 5 秒，只由每小時的排程觸發，從不掃描。
+- **小人很省**：整頁只用一個 WebGL context（iOS 限制同時存在的數量），每個小人畫完再複製到自己的畫布；只有畫面上的小人會動。同一頁的多套服裝共用一份骨架解析，讀一話的記憶體從 81 MB 降到 28 MB。
+- **小人載好才出現**：靜態圖只是隱藏的佔位，動畫準備好才淡入，不會先看到圖再跳成動畫。
+- **AI 只碰結構**：分鏡驗證器拒絕任何非行號的文字、未知欄位、漏句或重複句；不合格的分鏡自動改用規則分鏡。
 
-1. Open https://sekai-reader.pages.dev.
-2. On iPhone, tap **Share → Add to Home Screen** to open it like an app; on Android, use **⋮ → Add to Home screen**.
-3. Pick an event from the library, then an episode.
+## 使用
 
-To build or run the site yourself, see [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+只需要手機或電腦的瀏覽器。
 
-## Privacy & security
+1. 打開 <https://sekai-reader.pages.dev>。
+2. iPhone 點「分享 → 加入主畫面」，Android 點「⋮ → 加到主畫面」，就能像 App 一樣開啟。
+3. 從書庫選一期活動，再選一話。
 
-- Your browser's localStorage keeps only reading preferences: black-and-white mode, dark mode, your five most recent episodes and the scroll position in each of them.
-- The page loads its own files and fonts from Google Fonts, which sees your IP address. It never contacts Sekai-World or any game server, and it has no analytics.
-- The site has no accounts. The pipeline's keys live only in GitHub Actions secrets and are passed to the single step that needs each one.
+自己建置或維護請看 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。
 
-## License
+## 技術
 
-The source code is [MIT](LICENSE). The MIT license does not cover game content: scenario text, backgrounds, event banners and character images belong to SEGA / Colorful Palette, and the data comes from Sekai-World. This is a non-commercial fan project.
+TypeScript、Vite 6（沒有 UI 框架）、Spine（`@esotericsoftware/spine-webgl` 4.1）、Claude API（Message Batches）、GitHub Actions、Cloudflare Pages／R2／Workers；抓取與目錄腳本是 Python 3。測試用 Vitest 與 unittest。
+
+## 隱私
+
+- 瀏覽器的 localStorage 只存閱讀偏好：黑白模式、深色模式、最近讀的五話與各自的位置。
+- 網頁只載入自己的檔案和 Google Fonts（Google 會看到你的 IP）；不連任何遊戲伺服器或 Sekai-World，沒有流量分析，也沒有帳號。
+- 產線的金鑰只存在 GitHub Actions secrets，而且只交給需要它的那一個步驟。
+
+## 授權與版權
+
+程式碼以 [MIT](LICENSE) 授權。MIT 不涵蓋遊戲內容：劇本文字、背景、活動橫幅與角色圖像的權利屬於 SEGA、Colorful Palette 與 Crypton Future Media，資料取自 Sekai-World。這是非官方、非商業的粉絲專案。
+
+播放小人的 Spine Runtimes 依其授權條款，整合它的開發者須持有 Spine Editor 授權（本站的授權由作者購買，讀者不需要）；fork 本專案並啟用動態小人前，請先取得你自己的授權。

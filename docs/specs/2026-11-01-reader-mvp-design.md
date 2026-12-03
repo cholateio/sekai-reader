@@ -1,6 +1,6 @@
 # SEKAI 劇情閱讀器 MVP 設計：單話漫畫閱讀器
 
-2026-11-01。本文件是 MVP 的需求來源；與 `docs/PLAN.md`（原始計畫書）衝突之處以本文件為準。
+2026-11-01。本文件是 MVP 的需求來源（原始計畫書 `docs/PLAN.md` 已於 2026-12-04 收尾時刪除，git 歷史可查）。
 
 ## 目的
 
@@ -146,6 +146,5 @@ docs/specs/     本文件
 
 ## 參考
 
-- `docs/PLAN.md`：原始計畫書，含資料欄位說明、格子類型表、小人姿勢對應的初步構想。
 - `docs/sekai-reader-handoff/`：原型原始碼、分鏡範例、提示詞草稿、腳本。
 - 試作版第二版：開發機暫存區 `scratchpad/spike/sekai-comic-spike.html` 與 `build_spike.py`，已實作背景取景、斜切分格、靜態小人，可直接參考實作細節。
