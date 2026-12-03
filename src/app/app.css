@@ -4,6 +4,8 @@
   --bg: #fcfcfa; --surface: #ffffff; --sunk: #f2f2ee; --ink: #2e3a48; --text: #46525f; --muted: #78828d; --line: #e8e8e2;
   --accent: #2e3a48; --accent-ink: #f5f5f1; --pill: #3e4a54; --scene: #2e3a48; --scene-ink: #f5f5f1;
   --flash: #f4ecdc; --flash-ink: #5a4b2e;
+  /* Gold that marks the library search (owner 2026-12-04: the box was easy to miss); 3:1 against --bg. */
+  --gold: #b08d3c;
   --font-display: "LXGW WenKai TC", "Iansui", "Klee One", "Noto Sans TC", serif;
   --font-body: "LXGW WenKai TC", "Iansui", "Klee One", "Noto Sans TC", sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -18,6 +20,7 @@
   --bg: #14181e; --surface: #1b2129; --sunk: #222a33; --ink: #e4e8ed; --text: #c3cad3; --muted: #8a949f; --line: #2b333d;
   --accent: #d6dde5; --accent-ink: #14181e; --pill: #c9d1da; --scene: #0b0e12; --scene-ink: #e4e8ed;
   --flash: #3a3326; --flash-ink: #efe1c2;
+  --gold: #c9a24e;
   --knob: #8a949f; --knob-on: #14181e;
   color-scheme: dark;
 }
@@ -69,7 +72,8 @@ a { color: var(--ink); }
 .site-footer a { color: inherit; }
 
 /* library */
-.search { width: 100%; height: 44px; border: 1px solid var(--line); background: var(--surface); border-radius: 12px; padding: 0 14px; margin-top: 8px; }
+.search { width: 100%; height: 44px; border: 2px solid var(--gold); background: var(--surface); border-radius: 12px; padding: 0 14px; margin-top: 8px; }
+.search:focus-visible { outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold) 40%, transparent); }
 /* Phones: a 3×2 grid so no chip is cut off at the edge; wider screens: one row. */
 .chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding-block: 10px; }
 @media (min-width: 560px) { .chips { grid-template-columns: repeat(6, auto); justify-content: start; } }
