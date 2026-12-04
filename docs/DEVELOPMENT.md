@@ -37,6 +37,8 @@ Cloudflare Worker `sekai-reader-cron`（`worker/`）每小時 :23 呼叫 GitHub 
 | 小人通道停了（`chibiHalted`） | 連續三輪整體失敗會停；確認原因後在 `data/pipeline-state.json` 刪掉 `chibiHalted` 與 `chibiFails` 再提交 |
 | 每小時的觸發沒有發生 | 失敗只看得到 Worker 的 log：Cloudflare 後台 Ctrl+K 搜 `sekai-reader-cron`，打開記錄分頁 |
 | 費用 | Anthropic Console 的月上限是硬上限；`DIRECT_DAILY_USD` 是每日預留上限（預設 20） |
+| 分鏡模型停用（API 回報找不到模型） | 改 `scripts/pipeline/director.ts` 的 `MODEL`，先用 `-f event=<n>` 跑一期確認分鏡品質 |
+| 每小時收到失敗通知（工具版本過期、資料來源消失） | 要修就更新 workflow 裡釘選的版本；不想修就 `gh workflow disable pipeline.yml` 進入退休模式：網站繼續提供已上架的活動，不再上新、不再花費，`gh workflow enable` 可恢復 |
 
 ## 收到下架要求時
 
