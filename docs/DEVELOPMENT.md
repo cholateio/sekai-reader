@@ -38,6 +38,17 @@ Cloudflare Worker `sekai-reader-cron`（`worker/`）每小時 :23 呼叫 GitHub 
 | 每小時的觸發沒有發生 | 失敗只看得到 Worker 的 log：Cloudflare 後台 Ctrl+K 搜 `sekai-reader-cron`，打開記錄分頁 |
 | 費用 | Anthropic Console 的月上限是硬上限；`DIRECT_DAILY_USD` 是每日預留上限（預設 20） |
 
+## 收到下架要求時
+
+官方二創規範禁止在二次創作中使用遊戲的官方圖片資料，即使非營利也一樣；本站的背景、橫幅和小人都屬於這類，只是目前沒有人要求下架。收到權利人的要求時（先確認對方身分），照順序做：
+
+1. **先停產線**：`gh workflow disable pipeline.yml`。不先停的話，下一輪產線會把網站重新部署回來；停掉後 Worker 的觸發會失敗，只留在 Worker 的 log 裡。
+2. **撤網站**：刪除 Cloudflare Pages 專案 `sekai-reader`（後台 Ctrl+K 搜 `sekai-reader`，在設定頁刪除）。只換掉正式版不夠，每次部署都有自己的 `<hash>.sekai-reader.pages.dev` 網址，仍然讀得到。
+   - 部署超過約 100 個時，後台無法刪除專案，要先刪部署：先跑 `npx wrangler login`，再用 Cloudflare 官方 known issues 頁面附的 delete-all-deployments 腳本，或逐個執行 `npx wrangler pages deployment delete <id> --project-name sekai-reader --force`，最後 `npx wrangler pages project delete sekai-reader`。
+3. **停排程**：後台 Ctrl+K 搜 `sekai-reader-cron`，刪除 Worker。
+4. **素材**：R2 bucket 是私有的，可以留著；要徹底清掉就刪除 bucket `sekai-reader-assets`。
+5. **repo**：裡面沒有任何遊戲素材（分鏡只有行號），可以保留；在 README 開頭註明網站已停止提供。
+
 ## 指令
 
 | 指令 | 用途 |
