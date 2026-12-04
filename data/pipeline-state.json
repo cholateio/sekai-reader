@@ -7815,8 +7815,8 @@
   },
   "184": {
    "kind": "new",
-   "assets": "error",
-   "failures": 3,
+   "assets": "missing",
+   "failures": 0,
    "eps": {
     "event_184_01": {
      "s": "none",
@@ -7852,7 +7852,7 @@
     }
    },
    "lastError": "URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1011)>",
-   "jpCheckedAt": "2026-11-24T01:25:44.901Z"
+   "jpCheckedAt": "2026-12-04T04:36:10.789Z"
   },
   "185": {
    "kind": "new",
