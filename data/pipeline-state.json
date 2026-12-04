@@ -7896,43 +7896,43 @@
   },
   "187": {
    "kind": "new",
-   "assets": "error",
-   "failures": 3,
+   "assets": "missing",
+   "failures": 0,
    "eps": {
     "event_187_01": {
-     "s": "manual",
+     "s": "none",
      "tries": 0
     },
     "event_187_02": {
-     "s": "manual",
+     "s": "none",
      "tries": 0
     },
     "event_187_03": {
-     "s": "manual",
+     "s": "none",
      "tries": 0
     },
     "event_187_04": {
-     "s": "manual",
+     "s": "none",
      "tries": 0
     },
     "event_187_05": {
-     "s": "manual",
+     "s": "none",
      "tries": 0
     },
     "event_187_06": {
-     "s": "manual",
+     "s": "none",
      "tries": 0
     },
     "event_187_07": {
-     "s": "manual",
+     "s": "none",
      "tries": 0
     },
     "event_187_08": {
-     "s": "manual",
+     "s": "none",
      "tries": 0
     }
    },
-   "jpCheckedAt": "2026-11-30T07:25:42.700Z",
+   "jpCheckedAt": "2026-12-04T04:42:00.270Z",
    "lastError": "URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1011)>"
   },
   "188": {
