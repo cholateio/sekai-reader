@@ -7,7 +7,7 @@
   "2026-11-06": 78.130314,
   "2026-11-07": 15.220718,
   "2026-11-08": 0.085086,
-  "2026-12-05": 7.080728
+  "2026-12-05": 8.379834
  },
  "events": {
   "1": {
@@ -8165,94 +8165,95 @@
   },
   "9003": {
    "kind": "new",
-   "assets": "pending",
+   "assets": "done",
    "failures": 0,
    "eps": {
     "mmj_01_00": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "mmj_01_01": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "mmj_01_02": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "mmj_01_03": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "mmj_01_04": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "mmj_01_05": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "mmj_01_06": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "mmj_01_07": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "mmj_01_08": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "mmj_01_09": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "mmj_01_10": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "mmj_01_11": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "mmj_01_12": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "mmj_01_13": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "mmj_01_14": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "mmj_01_15": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "mmj_01_16": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "mmj_01_17": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "mmj_01_18": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "mmj_01_19": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "mmj_01_20": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     }
-   }
+   },
+   "assetsAt": "2026-12-05T19:25:41.262Z"
   },
   "9004": {
    "kind": "new",
@@ -8351,87 +8352,87 @@
    "failures": 0,
    "eps": {
     "leo_01_00": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "leo_01_01": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "leo_01_02": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "leo_01_03": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "leo_01_04": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "leo_01_05": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "leo_01_06": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "leo_01_07": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "leo_01_08": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "leo_01_09": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "leo_01_10": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "leo_01_11": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "leo_01_12": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "leo_01_13": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "leo_01_14": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "leo_01_15": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "leo_01_16": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "leo_01_17": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "leo_01_18": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "leo_01_19": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "leo_01_20": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     }
    },
@@ -8531,33 +8532,33 @@
  },
  "batches": [
   {
-   "id": "msgbatch_01CUkdUBP1uL6Xc82FMaJvpQ",
+   "id": "msgbatch_013ua7PuMxtzByGtY35r3RNz",
    "day": "2026-12-05",
-   "eventId": 9005,
+   "eventId": 9003,
    "sids": [
-    "leo_01_00",
-    "leo_01_01",
-    "leo_01_02",
-    "leo_01_03",
-    "leo_01_04",
-    "leo_01_05",
-    "leo_01_06",
-    "leo_01_07",
-    "leo_01_08",
-    "leo_01_09",
-    "leo_01_10",
-    "leo_01_11",
-    "leo_01_12",
-    "leo_01_13",
-    "leo_01_14",
-    "leo_01_15",
-    "leo_01_16",
-    "leo_01_17",
-    "leo_01_18",
-    "leo_01_19",
-    "leo_01_20"
+    "mmj_01_00",
+    "mmj_01_01",
+    "mmj_01_02",
+    "mmj_01_03",
+    "mmj_01_04",
+    "mmj_01_05",
+    "mmj_01_06",
+    "mmj_01_07",
+    "mmj_01_08",
+    "mmj_01_09",
+    "mmj_01_10",
+    "mmj_01_11",
+    "mmj_01_12",
+    "mmj_01_13",
+    "mmj_01_14",
+    "mmj_01_15",
+    "mmj_01_16",
+    "mmj_01_17",
+    "mmj_01_18",
+    "mmj_01_19",
+    "mmj_01_20"
    ],
-   "estUsd": 3.577580000000001,
+   "estUsd": 3.591636,
    "promptVersion": "v4-caps"
   }
  ],
@@ -8962,9 +8963,10 @@
   "msgbatch_01Eiym3znkfVBGcqGHkSL4LU": "2026-12-05",
   "msgbatch_01DudKh2bpqMmGNTWn6AqxHD": "2026-12-05",
   "msgbatch_01RvgtDAWUJ71WFktqek3ufA": "2026-12-05",
-  "msgbatch_01CUkdUBP1uL6Xc82FMaJvpQ": "2026-12-05"
+  "msgbatch_01CUkdUBP1uL6Xc82FMaJvpQ": "2026-12-05",
+  "msgbatch_013ua7PuMxtzByGtY35r3RNz": "2026-12-05"
  },
- "pendingDeploy": false,
+ "pendingDeploy": true,
  "promptVersion": "v4-caps",
  "deployedSite": "d2b019bf241a15180df0ff3cf716bba5d3d6a99ca761abc70338b6cd9677fff6",
  "chibiSkel": "done",
@@ -9089,5 +9091,9 @@
   "v2_sd_26kaito_wonder": "done"
  },
  "episodeBuild": "0daab56acd8cd5e971044c51d13f0373e3a1bd87ac6856328747a47da4bfc7a6",
- "chibiPausedDay": "2026-11-18"
+ "chibiPausedDay": "2026-11-18",
+ "mainBanner": {
+  "main_lightsound": "done",
+  "main_idol": "done"
+ }
 }
