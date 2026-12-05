@@ -11,7 +11,7 @@ import { parseScenario } from '../../src/scenario/parse';
 import type { RawScenario } from '../../src/scenario/types';
 import { collectBatches, PROMPT_VERSION, reconcile, requeueForPrompt, submitDue, type DirectorDeps } from './director';
 import {
-  authorizeDirect, bannerLane, chibiDue, chibiLane, dayOf, dueEpisodes, loadState, pickEvent, recordBanner, recordChibi, recordChibiLane, recordChibiSkel, recordFetch, saveState, seedState,
+  authorizeDirect, BANNER_MAX, bannerLane, mainBannerLane, recordMainBanner, chibiDue, chibiLane, dayOf, dueEpisodes, loadState, pickEvent, recordBanner, recordChibi, recordChibiLane, recordChibiSkel, recordFetch, saveState, seedState,
   spentToday, syncIndex,
   type FetchStatus, type IndexFile, type PipelineState,
 } from './state';
@@ -19,6 +19,8 @@ import {
 export interface BannersResult {
   status: 'done' | 'error'; requests: number; error?: string;
   events: { id: number; status: 'done' | 'missing' | 'error' }[];
+  /** Main-story banners by name (spec 2026-12-06); absent when none were asked. */
+  mains?: { name: string; status: 'done' | 'missing' | 'error' }[];
 }
 export interface ChibisResult {
   status: 'done' | 'error'; requests: number; error?: string;
@@ -36,7 +38,7 @@ export interface RunDeps {
   fetchEvent(id: number): Promise<FetchResult>;
   buildEpisode(sid: string): Promise<boolean>;
   /** Banner lane (spec 2026-11-07): home banners of at most 4 events, one request each. */
-  fetchBanners(ids: number[]): Promise<BannersResult>;
+  fetchBanners(ids: number[], mains?: string[]): Promise<BannersResult>;
   /** Converts raw banners that have no public copy yet and rewrites the manifest; failed = undecodable bundles. */
   buildBanners(): Promise<{ ok: boolean; built: number; changed: boolean; failed: string[] }>;
   /** Chibi lane (spec 2026-11-18): at most 4 sets, two requests each, plus the shared skeleton once. */
@@ -65,7 +67,7 @@ export interface RunSummary {
   submitted: string[]; skipped: string[]; deploy: boolean; spentToday?: number; failed?: string;
   /** plan phase: why this run needs the R2 assets; empty = idle. */
   work?: string[];
-  banners?: { requests: number; done: number[]; missing: number[]; built: number };
+  banners?: { requests: number; done: (number | string)[]; missing: (number | string)[]; built: number };
   chibis?: { requests: number; skel: ChibisResult['skel']; done: string[]; missing: string[] };
   rebuilt?: RebuildResult;
 }
@@ -152,7 +154,8 @@ export function workReasons(s: PipelineState, index: IndexFile, o: RunOptions, e
   if (o.event !== undefined || (o.direct ?? 0) > 0) why.push('manual inputs');
   const picked = pickEvent(s, index, { backfill: env.backfill, now, forced: o.event });
   if (picked) why.push(`event ${picked.id} (${picked.reason})`);
-  if (bannerLane(s, index).length) why.push('banners due');
+  const events = bannerLane(s, index);
+  if (events.length || mainBannerLane(s, index, BANNER_MAX - events.length).length) why.push('banners due');
   if (env.chibis && chibiDue(s, chibiNames, dayOf(now))) why.push('chibis due');
   if (s.pendingDeploy) why.push('deploy pending');
   if (s.batches.length) why.push('batches in flight');
@@ -219,11 +222,13 @@ async function bannerPhase(d: RunDeps, s: PipelineState, index: IndexFile, sum: 
   const b: NonNullable<RunSummary['banners']> = { requests: 0, done: [], missing: [], built: 0 };
   sum.banners = b;
   const lane = bannerLane(s, index);
-  if (lane.length) {
+  // Main-story banners take the slots the events leave, so a run still asks for at most BANNER_MAX banners.
+  const mains = mainBannerLane(s, index, BANNER_MAX - lane.length);
+  if (lane.length || mains.length) {
     if (sum.picked) await d.sleep(BANNER_GAP_MS);
     // fetch_episode --banners checks eligibility against the state file, so this run's results must be on disk.
     saveState(d.statePath, s);
-    const r = await d.fetchBanners(lane);
+    const r = await d.fetchBanners(lane, mains);
     b.requests = r.requests;
     d.log(`banners: ${r.status}, ${r.requests} requests`);
     if (r.status === 'error') d.log(`banners error: ${r.error ?? ''}`);
@@ -232,6 +237,12 @@ async function bannerPhase(d: RunDeps, s: PipelineState, index: IndexFile, sum: 
       recordBanner(s, e.id, e.status);
       if (e.status === 'done') b.done.push(e.id);
       else if (e.status === 'missing') b.missing.push(e.id);
+    }
+    if (r.status !== 'error') for (const m of r.mains ?? []) {
+      if (!mains.includes(m.name)) continue;
+      recordMainBanner(s, m.name, m.status);
+      if (m.status === 'done') b.done.push(m.name);
+      else if (m.status === 'missing') b.missing.push(m.name);
     }
   }
   const built = await d.buildBanners();
@@ -244,6 +255,7 @@ async function bannerPhase(d: RunDeps, s: PipelineState, index: IndexFile, sum: 
     const ev = index.events.find(e => e.bundle === bundle);
     const st = ev && s.events[String(ev.id)];
     if (st?.banner === 'done') delete st.banner;
+    if (s.mainBanner?.[bundle] === 'done') delete s.mainBanner[bundle];
     d.log(`banner ${bundle} could not be decoded; refetching`);
   }
 }
@@ -329,9 +341,9 @@ export function spawnFetch(script: string, log: (line: string) => void): (id: nu
   };
 }
 
-export function spawnBanners(script: string, log: (line: string) => void): (ids: number[]) => Promise<BannersResult> {
-  return async ids => {
-    const r = await run('python3', [script, '--banners', ids.join(',')], 5 * 60e3);
+export function spawnBanners(script: string, log: (line: string) => void): (ids: number[], mains?: string[]) => Promise<BannersResult> {
+  return async (ids, mains = []) => {
+    const r = await run('python3', [script, '--banners', [...ids, ...mains].join(',')], 5 * 60e3);
     const lines = r.stdout.split('\n').map(l => l.trim()).filter(Boolean);
     for (const l of lines.slice(0, -1)) log(l);
     if (r.stderr.trim()) log(r.stderr.trim().split('\n').slice(-5).join('\n'));

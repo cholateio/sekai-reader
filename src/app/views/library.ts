@@ -1,5 +1,5 @@
 import { h } from '../../render/dom';
-import { BUILT, EVENTS, eventLabel, MAINS, UNIT_SHORT, UNITS, unitOf, type EventInfo } from '../catalog';
+import { bannerOf, BUILT, EVENTS, eventLabel, MAINS, UNIT_SHORT, UNITS, unitOf, type EventInfo } from '../catalog';
 import { EMPTY_QUERY, filterEvents, isFiltered, toHash, type LibraryQuery } from '../filter';
 import { bannerUrl, isReadable, type Manifest } from '../load';
 import { siteFooter, siteHeader } from './common';
@@ -12,8 +12,9 @@ export function eventMeta(e: EventInfo): HTMLElement[] {
 // Every row keeps the same box (a tinted block when there is no banner) so titles stay aligned.
 // 128 CSS px is wider than the 200 px small file covers at 2x/3x, so phones pick the 720 px one.
 function thumb(e: EventInfo, manifest: Manifest): HTMLElement {
-  const src = bannerUrl(manifest, e.bundle, true);
-  const big = bannerUrl(manifest, e.bundle);
+  const name = bannerOf(e);
+  const src = name ? bannerUrl(manifest, name, true) : null;
+  const big = name ? bannerUrl(manifest, name) : null;
   return h('span', { class: 'thumb', 'aria-hidden': 'true' },
     src ? h('img', { src, srcset: `${src} 200w, ${big} 720w`, sizes: '128px', alt: '', loading: 'lazy', decoding: 'async', width: '128', height: '64' }) : null);
 }

@@ -1,3 +1,4 @@
+import json
 import os
 import sys
 import unittest
@@ -97,6 +98,59 @@ class BuildMainsTest(unittest.TestCase):
         self.assertEqual(rows[1]['chars'], [21])
         self.assertEqual((rows[0]['type'], rows[0]['closed'], rows[0]['bundle']), ('main', None, 'light-sound-story-chapter'))
 
+    def test_groups_carry_banner_world_and_outline(self):
+        groups = [{'id': 6, 'unit': 'light_sound', 'unitEpisodeCategory': 'none', 'outline': 'L', 'assetbundleName': 'main_lightsound'},
+                  {'id': 2, 'unit': 'piapro', 'unitEpisodeCategory': 'idol', 'outline': 'B', 'assetbundleName': 'main_idol_piapro'},
+                  {'id': 1, 'unit': 'piapro', 'unitEpisodeCategory': 'light_sound', 'outline': 'A', 'assetbundleName': 'main_lightsound_piapro'}]
+        rows = bi.build_mains(UNIT_STORIES, CHARS, groups)
+        self.assertEqual(rows[0]['groups'], [{'banner': 'main_lightsound', 'world': None, 'outline': 'L'}])
+        self.assertEqual([g['banner'] for g in rows[1]['groups']], ['main_lightsound_piapro', 'main_idol_piapro'])
+        self.assertEqual(rows[1]['groups'][0]['world'], 'light_sound')
+        with self.assertRaises(ValueError):
+            bi.build_mains(UNIT_STORIES, CHARS, [dict(groups[0], assetbundleName='../x')])
+
+    def test_problems_and_losses_of_a_truncated_list(self):
+        g = lambda b, w=None, o='x': {'banner': b, 'world': w, 'outline': o}
+        good = [{'id': 9005, 'eps': [[1, 'a', 'leo_01_00']], 'groups': [g('main_lightsound')]},
+                {'id': 9001, 'eps': [[4, 'b', 'vsleo_01_01']], 'groups': [g('main_lightsound_piapro', 'light_sound'), g('main_idol_piapro', 'idol')]}]
+        self.assertEqual(bi.mains_problems(good), [])
+        self.assertEqual(bi.mains_lost(good, good), [])
+        self.assertEqual(bi.mains_lost(None, []), [])
+        self.assertTrue(bi.mains_problems([dict(good[0], groups=[])]))
+        self.assertTrue(bi.mains_problems([dict(good[0], groups=[g('main_lightsound', o=' ')])]))
+        self.assertTrue(bi.mains_problems([dict(good[1], groups=[g('main_a', 'idol'), g('main_b', 'idol')])]))
+        self.assertTrue(bi.mains_problems([good[0], dict(good[0], id=9002)]))
+        self.assertEqual(bi.mains_lost(good, [good[0]]), ['chapter 9001'])
+        self.assertEqual(bi.mains_lost(good, [good[0], dict(good[1], groups=good[1]['groups'][:1])]), ['banner main_idol_piapro'])
+        self.assertEqual(bi.mains_lost(good, [dict(good[0], eps=[]), good[1]]), ['episode leo_01_00'])
+        self.assertEqual(bi.mains_lost(good, [dict(good[0], groups=[g('main_lightsound', o='')]), good[1]]), ['outline main_lightsound'])
+
+    def test_main_keeps_committed_main_stories_when_master_data_shrinks(self):
+        import tempfile
+        from unittest import mock
+        stories = [{'unit': 'light_sound', 'seq': 2, 'chapters': [chapter(5, 'light-sound-story-chapter', [(1, '序幕', '序幕', 'leo_01_00')])]}]
+        groups = [{'id': 6, 'unit': 'light_sound', 'unitEpisodeCategory': 'none', 'outline': 'L', 'assetbundleName': 'main_lightsound'}]
+        full = [{'id': c, 'characterType': 'game_character', 'characterId': c} for c in range(1, 27)]
+        costumes = [{'character2dId': c, 'spineAssetbundleName': f'v2_sd_{c:02d}c_school', 'live2dAssetbundleName': f'v2_{c:02d}c'} for c in range(1, 27)]
+        base = {'events': [], 'eventStories': [], 'gameCharacters': [], 'gameCharacterUnits': [], 'eventCards': [], 'cards': [],
+                'costume2ds': costumes, 'character2ds': full}
+        with tempfile.TemporaryDirectory() as d:
+            out = os.path.join(d, 'index.json')
+            def run(us, gs):
+                data = dict(base, unitStories=us, unitStoryEpisodeGroups=gs)
+                with mock.patch.object(bi, 'get', side_effect=lambda t: data[t]), mock.patch('builtins.print'):
+                    bi.main([out, '--state', os.path.join(d, 'none.json'), '--chibi', os.path.join(d, 'chibi.json')])
+                with open(out, encoding='utf-8') as f:
+                    return json.load(f)['mains']
+            first = run(stories, groups)
+            self.assertEqual(first[0]['groups'][0]['outline'], 'L')
+            self.assertEqual(run([], []), first)                                   # table came back empty
+            self.assertEqual(run(stories, []), first)                              # groups missing
+            self.assertEqual(run(stories, [dict(groups[0], outline='')]), first)   # outline emptied
+            with self.assertRaises(SystemExit):                                    # nothing committed to keep
+                os.remove(out)
+                run(stories, [])
+
     def test_rejects_a_bundle_that_is_not_a_plain_path_segment(self):
         bad = [{'unit': 'idol', 'seq': 3, 'chapters': [chapter(3, '../x', [(1, '序幕', 'a', 'mmj_01_00')])]}]
         with self.assertRaises(ValueError):
@@ -160,7 +214,7 @@ class BuildChibiTest(unittest.TestCase):
         full = [{'id': c, 'characterType': 'game_character', 'characterId': c} for c in range(1, 27)]
         rows = [self.row(c, f'v2_{c:02d}c_school01', f'v2_sd_{c:02d}c_school') for c in range(1, 27)]
         extra = self.row(1, 'v2_01c_casual', 'v2_sd_01c_casual')
-        tables = {'events': [], 'eventStories': [], 'gameCharacters': [], 'gameCharacterUnits': [], 'eventCards': [], 'cards': [], 'unitStories': []}
+        tables = {'events': [], 'eventStories': [], 'gameCharacters': [], 'gameCharacterUnits': [], 'eventCards': [], 'cards': [], 'unitStories': [], 'unitStoryEpisodeGroups': []}
         with tempfile.TemporaryDirectory() as d:
             cat = os.path.join(d, 'chibi.json')
             def run(costumes, c2d):

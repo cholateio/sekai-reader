@@ -66,7 +66,7 @@ test('章節頁：章號欄是「序」和數字，沒有日期、上一期下�
   expect(root.querySelectorAll('a.ep').length).toBe(2);
   expect(root.querySelector('.evstatus')!.textContent).toBe('可讀 2/21 話，其餘尚未提供。');
   expect(root.querySelector('.evnav')).toBeNull();
-  expect(root.textContent).not.toMatch(/開始|第 9\d{3} 期/);
+  expect(root.textContent).not.toMatch(/\d{4}-\d\d-\d\d 開始|第 9\d{3} 期/);
   expect(root.querySelector('a.back-link')!.getAttribute('href')).toBe('#main');
   expect(root.querySelector('.cast')!.textContent).toContain('一歌');
 });
@@ -110,4 +110,27 @@ test('主線分頁有自己的網址；沒有提供的話顯示章名', async ()
   await new Promise(r => setTimeout(r, 0));
   expect(app.querySelector('.empty')!.textContent).toBe('序幕尚未提供。');
   expect(app.querySelector('.missing-actions .btn')!.textContent).toBe('回到主線的話數列表');
+});
+
+test('主線橫幅與大綱：列表縮圖用該段橫幅；團的章節頁標題下是橫幅圖與官方大綱（不當淡化背景）', () => {
+  const m = { ...manifest([leo.eps[0][2]]), banners: ['main_lightsound', 'main_idol_piapro'] };
+  const list = mount(viewMains(m));
+  expect(list.querySelector(`a.ev[href="#event-${leo.id}"] .thumb img`)!.getAttribute('src')).toBe('/banner/s/main_lightsound.webp');
+  const root = mount(viewEvent(leo.id, m));
+  const head = root.querySelector('.evhead') as HTMLElement;
+  expect(head.classList.contains('has-banner')).toBe(false);
+  expect(head.nextElementSibling!.matches('img.group-banner[src="/banner/main_lightsound.webp"]')).toBe(true);
+  expect(root.querySelector('.group-banner + .outline')!.textContent).toBe(leo.groups![0].outline);
+  expect(leo.groups![0].outline).toContain('星乃一歌');
+  // Without a deployed banner the outline still shows.
+  expect(mount(viewEvent(leo.id, manifest())).querySelector('.evhead + .outline')!.textContent).toBe(leo.groups![0].outline);
+});
+
+test('VS 章節頁：每個世界一段，各有自己的橫幅（有部署才顯示）與大綱', () => {
+  const root = mount(viewEvent(vs.id, { ...manifest(), banners: ['main_idol_piapro'] }));
+  expect(root.querySelector('.evhead .outline')).toBeNull();
+  expect([...root.querySelectorAll('img.group-banner')].map(i => i.getAttribute('src'))).toEqual(['/banner/main_idol_piapro.webp']);
+  const outlines = [...root.querySelectorAll('.eps-group + .outline, .group-banner + .outline')].map(p => p.textContent);
+  expect(outlines).toEqual(vs.groups!.map(g => g.outline));
+  expect(outlines[0]).toContain('教室的「世界」');
 });

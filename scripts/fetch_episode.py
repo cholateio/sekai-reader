@@ -20,7 +20,9 @@ still ahead: the official fan-work guideline bans posting full episodes of an on
 Main-story chapters (`mains` in the index, spec 2026-12-06, owner-approved) are fetched the same way under
 scenario/unitstory/; the guideline allows main stories, so they have no close time to wait for.
 --banners (spec 2026-11-07, owner-approved): the home banner only, at most 4 events, one request per mirror each, 5 s apart,
-and only events the pipeline state (--state) lists with assets done and no banner record.
+and only events the pipeline state (--state) lists with assets done and no banner record. Since 2026-12-06 (owner-approved)
+the same list may name main-story banners (`main_...`, unit_story/{name}/screen_image/banner_unit_story.webp) within the
+same cap of 4: only names the index's `mains` list, of a chapter whose assets are done, with no `mainBanner` record.
 --chibis (spec 2026-11-18, owner-approved): Spine chibis, at most 4 sets (atlas + texture, two requests each)
 plus the shared skeleton once, 5 s apart, and only names the committed chibi catalogue (--chibi-index) lists
 and the pipeline state has no record of.
@@ -97,6 +99,17 @@ def sd_url(char_id):
 
 def banner_urls(bundle):
     path = 'home/banner/%s/%s.webp' % (bundle, bundle)
+    return ['%s/sekai-tw-assets/%s' % (MOE, path), '%s/sekai-tc-assets/%s' % (BASE, path)]
+
+
+MAIN_BANNER_RE = re.compile(r'^main_[a-z_]+$')
+
+
+def main_banner_urls(name):
+    """A main-story episode group's banner (spec 2026-12-06), same mirror order as the home banners."""
+    if not MAIN_BANNER_RE.match(name):
+        raise ValueError('invalid main-story banner: %r' % name)
+    path = 'unit_story/%s/screen_image/banner_unit_story.webp' % name
     return ['%s/sekai-tw-assets/%s' % (MOE, path), '%s/sekai-tc-assets/%s' % (BASE, path)]
 
 
@@ -396,26 +409,35 @@ def _banner_from(url, dest, fetcher):
 
 
 def _banner_of(event, out, fetcher):
-    """done from the first mirror that has it; missing only when every mirror answered 404."""
     bundle = event['bundle']
     if not SID_RE.match(bundle):
         raise ValueError('invalid bundle: %r' % bundle)
-    dest = os.path.join(out, 'banner', bundle + '.webp')
+    return _banner_file(bundle, banner_urls(bundle), out, fetcher)
+
+
+def _banner_file(name, urls, out, fetcher):
+    """done from the first mirror that has it; missing only when every mirror answered 404."""
+    dest = os.path.join(out, 'banner', name + '.webp')
     statuses = []
-    for url in banner_urls(bundle):
+    for url in urls:
         statuses.append(_banner_from(url, dest, fetcher))
         if statuses[-1] == 'done':
             return 'done'
     return 'missing' if all(st == 'missing' for st in statuses) else 'error'
 
 
-def run_banners(events, out, fetcher):
-    """Home banners of a few events, one request per mirror each; a 404 from every mirror is reported as missing."""
-    if len(events) > BANNER_MAX:
+def run_banners(events, out, fetcher, mains=()):
+    """Home banners of a few events and main-story banners by name, one request per mirror each; a 404 from every
+    mirror is reported as missing."""
+    if len(events) + len(mains) > BANNER_MAX:
         raise ValueError('at most %d banners per run' % BANNER_MAX)
     start = fetcher.count
     results = [{'id': e['id'], 'status': _banner_of(e, out, fetcher)} for e in events]
-    return {'status': 'done', 'requests': fetcher.count - start, 'events': results}
+    r = {'status': 'done', 'events': results}
+    if mains:
+        r['mains'] = [{'name': n, 'status': _banner_file(n, main_banner_urls(n), out, fetcher)} for n in mains]
+    r['requests'] = fetcher.count - start
+    return r
 
 
 CHIBI_MAX = 4
@@ -512,7 +534,7 @@ def main(argv=None, opener=None, sleep=time.sleep, log=print, max_requests=40, n
     target.add_argument('sid', nargs='?', metavar='SID', help='fetch one episode (e.g. event_173_02)')
     target.add_argument('--event', type=int, metavar='ID', help='fetch one whole event; prints a JSON result line')
     target.add_argument('--banners', metavar='ID,ID,...',
-                        help='home banners of these events (at most %d), one request per mirror each, 5 s apart' % BANNER_MAX)
+                        help='home banners of these events and main-story banners (main_...), at most %d in all, one request per mirror each, 5 s apart' % BANNER_MAX)
     target.add_argument('--chibis', metavar='NAME,NAME,...',
                         help='Spine chibis (at most %d sets, two requests each) plus the shared skeleton once' % CHIBI_MAX)
     ap.add_argument('--index', default='data/tc-event-index.json')
@@ -557,19 +579,28 @@ def _main_banners(args, opener, sleep, log):
     # The fallback mirror is asked only after the primary fails, so each banner costs at most two requests.
     fetcher = Fetcher(opener or urllib.request.urlopen, max_requests=2 * BANNER_MAX, sleep=sleep, log=log)
     try:
-        if not re.match(r'^\d{1,5}(,\d{1,5})*$', args.banners):
+        tokens = args.banners.split(',')
+        if len(set(tokens)) != len(tokens) or not all(re.match(r'^\d{1,5}$', t) or MAIN_BANNER_RE.match(t) for t in tokens):
             raise ValueError('bad id list')
         index = _load(args.index)
         by_id = {e['id']: e for e in index['events']}
-        events = [by_id[int(x)] for x in args.banners.split(',')]
-        state = _load(args.state)['events']
+        events = [by_id[int(x)] for x in tokens if x.isdigit()]
+        full = _load(args.state)
+        state = full['events']
         for e in events:
             st = state.get(str(e['id'])) or {}
             if st.get('assets') != 'done' or st.get('banner'):
                 raise ValueError('event %d is not due for a banner' % e['id'])
-        r = run_banners(events, args.out, fetcher)
+        # Main-story banners: listed by a chapter in `mains` (no event shares its id), fetched, not yet recorded.
+        chapter_of = {g.get('banner'): m for m in index.get('mains') or [] if m['id'] not in by_id for g in m.get('groups') or []}
+        mains = [x for x in tokens if not x.isdigit()]
+        for n in mains:
+            m = chapter_of.get(n)
+            if m is None or (state.get(str(m['id'])) or {}).get('assets') != 'done' or n in (full.get('mainBanner') or {}):
+                raise ValueError('main-story banner %s is not due' % n)
+        r = run_banners(events, args.out, fetcher, mains)
     except Exception as e:  # noqa: BLE001 - reported to the pipeline as a JSON line
-        print(json.dumps({'status': 'error', 'requests': fetcher.count, 'events': [], 'error': '%s: %s' % (type(e).__name__, e)}))
+        print(json.dumps({'status': 'error', 'requests': fetcher.count, 'events': [], 'mains': [], 'error': '%s: %s' % (type(e).__name__, e)}))
         return 1
     print(json.dumps(r))
     return 0

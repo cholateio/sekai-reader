@@ -1,6 +1,6 @@
 """Build the Taiwan-server event index used by the reader.
 
-Downloads seven master DB tables from Sekai-World's TC diff repo and writes a compact
+Downloads eight master DB tables from Sekai-World's TC diff repo and writes a compact
 index: started events (newest first), their episodes, the units' main-story chapters (`mains`), banner colour, featured characters
 (from the event's cards) and character colours. Events the master data leaves untagged
 (`unit: "none"`, everything before #37) get their unit from the cards.
@@ -97,11 +97,27 @@ def build_rows(events, stories, units, now_ms, jp_ids, event_chars, chars=()):
 # Main-story chapters share the events' row shape and id space: 9000 + the chapter id (spec 2026-12-06).
 MAIN_ID_BASE = 9000
 MAIN_BUNDLE_RE = re.compile(r'^[a-z0-9-]+$')
+# The unit-story banner names the banner lane fetches (scripts/fetch_episode.py MAIN_BANNER_RE).
+MAIN_BANNER_RE = re.compile(r'^main_[a-z_]+$')
 
 
-def build_mains(unit_stories, chars):
+def main_groups(groups, unit):
+    """A chapter's episode groups in id order: `banner` (unit_story/{banner}/screen_image), `world` (the unit SEKAI a
+    VIRTUAL SINGER group is set in; None for a band's own story) and the official `outline`."""
+    out = []
+    for g in sorted((g for g in groups if g.get("unit") == unit), key=lambda g: g["id"]):
+        if not MAIN_BANNER_RE.match(g.get("assetbundleName") or ""):
+            raise ValueError("bad unit-story banner %r" % g.get("assetbundleName"))
+        world = g.get("unitEpisodeCategory")
+        out.append({"banner": g["assetbundleName"], "world": None if world in (None, "none") else world,
+                    "outline": g.get("outline") or ""})
+    return out
+
+
+def build_mains(unit_stories, chars, groups=()):
     """One row per unit-story chapter (the units' main stories), five bands in game order, VIRTUAL SINGER last.
-    `eps` rows carry the game's chapter label (序幕, 第1章, ...) as a fourth field; `chars` are the unit's members."""
+    `eps` rows carry the game's chapter label (序幕, 第1章, ...) as a fourth field; `chars` are the unit's members;
+    `groups` come from unitStoryEpisodeGroups (spec 2026-12-06)."""
     members = {}
     for c in chars:
         members.setdefault(c["unit"], []).append(c["id"])
@@ -121,10 +137,55 @@ def build_mains(unit_stories, chars):
                 "color": None,
                 "jp": False,
                 "chars": sorted(members.get(u["unit"], [])),
+                "groups": main_groups(groups, u["unit"]),
                 "eps": [[x["episodeNo"], x["title"], x["scenarioId"], x.get("episodeNoLabel") or ""]
                         for x in sorted(c["episodes"], key=lambda x: x["episodeNo"])],
             })
     return rows
+
+
+def mains_problems(mains):
+    """Why a freshly built `mains` list cannot be right: a chapter without episodes or groups, a group without an
+    outline, a repeated banner or SEKAI. Empty means it looks whole."""
+    bad, banners = [], set()
+    for m in mains:
+        if not m["eps"] or not m["groups"]:
+            bad.append("chapter %d: no episodes or groups" % m["id"])
+        worlds = [g["world"] for g in m["groups"]]
+        if len(set(worlds)) != len(worlds):
+            bad.append("chapter %d: a SEKAI twice" % m["id"])
+        for g in m["groups"]:
+            if not g["outline"].strip():
+                bad.append("%s: no outline" % g["banner"])
+            if g["banner"] in banners:
+                bad.append("%s: twice" % g["banner"])
+            banners.add(g["banner"])
+    return bad
+
+
+def mains_lost(old, new):
+    """Chapters, episodes, banners and outlines of the committed `mains` that the new list drops or empties; the
+    main stories only ever grow, so any loss means truncated master data (as with the chibi catalogue)."""
+    if not isinstance(old, list):
+        return []
+    by_id = {m["id"]: m for m in new}
+    lost = []
+    for m in old:
+        if not isinstance(m, dict) or "id" not in m:
+            continue
+        n = by_id.get(m["id"])
+        if n is None:
+            lost.append("chapter %s" % m["id"])
+            continue
+        sids = {e[2] for e in n["eps"]}
+        lost += ["episode %s" % e[2] for e in m.get("eps") or [] if e[2] not in sids]
+        groups = {g["banner"]: g for g in n.get("groups") or []}
+        for g in m.get("groups") or []:
+            if g.get("banner") not in groups:
+                lost.append("banner %s" % g.get("banner"))
+            elif g.get("outline") and not groups[g["banner"]]["outline"]:
+                lost.append("outline %s" % g.get("banner"))
+    return lost
 
 
 # Only the 26 game characters' own v2 chibis: collab characters, mobs and staff have other name shapes.
@@ -213,7 +274,21 @@ def main(argv=None):
 
     if any(r["id"] >= MAIN_ID_BASE for r in rows):
         raise SystemExit("event ids reached %d, the main-story id range; move MAIN_ID_BASE" % MAIN_ID_BASE)
-    mains = build_mains(get("unitStories"), chars)
+    mains = build_mains(get("unitStories"), chars, get("unitStoryEpisodeGroups"))
+    old_mains = None
+    if os.path.exists(out):
+        try:
+            with open(out, encoding="utf-8") as f:
+                old_mains = json.load(f).get("mains")
+        except (OSError, ValueError, AttributeError):
+            old_mains = None
+    # Keep the committed chapters when the new ones look truncated: the pipeline deploys this index every hour.
+    problems, lost = mains_problems(mains), mains_lost(old_mains, mains)
+    if (problems or lost) and isinstance(old_mains, list):
+        print(f"main stories not updated: {(problems + lost)[:10]} ({len(problems) + len(lost)} total)")
+        mains = old_mains
+    elif problems:
+        raise SystemExit(f"main stories look incomplete and there is no committed list to keep: {problems[:10]}")
     for m in mains:
         m["jp"] = m["id"] in jp_ids_from_state(state)
 

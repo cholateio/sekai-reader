@@ -33,6 +33,8 @@ export interface PipelineState {
   bannerBuildFailed?: boolean;
   /** publish_chibis failed; kept until a run's publish succeeds so the plan step does not call that run idle. */
   chibiPublishFailed?: boolean;
+  /** Main-story banners (spec 2026-12-06), by banner name: done = fetched; missing = 404 from every mirror, never asked again. */
+  mainBanner?: Record<string, 'done' | 'missing'>;
   /** Spine chibis (spec 2026-11-18), by chibi name: done = both files fetched; missing = 404, never asked again. */
   chibi?: Record<string, 'done' | 'missing'>;
   /** The skeleton all chibis share; missing stops the lane. */
@@ -55,6 +57,8 @@ export interface IndexEvent {
   /** closedAt on the TC server (ISO). Stories are fetched only after it: the official fan-work guideline bans
    *  posting full episodes of an ongoing event. Null or absent counts as still running. */
   closed?: string | null;
+  /** Main-story chapters only: episode groups with their banner name (spec 2026-12-06). */
+  groups?: { banner: string; world?: string | null; outline?: string }[];
 }
 /** mains: the units' main-story chapters (spec 2026-12-06), same row shape; the official guideline allows posting
  *  main stories, so they have no close time to wait for. Membership in this list decides that, not a row field. */
@@ -252,6 +256,25 @@ export function bannerLane(s: PipelineState, index: IndexFile): number[] {
     const st = s.events[String(e.id)];
     return st && st.assets === 'done' && !st.banner;
   }).slice(0, BANNER_MAX).map(e => e.id);
+}
+
+/** Main-story banners in index order, for the slots the event banners left (owner-approved 2026-12-06): only
+ *  chapters whose assets are done, only names not recorded yet. */
+export const MAIN_BANNER_NAME = /^main_[a-z_]+$/;
+export function mainBannerLane(s: PipelineState, index: IndexFile, room: number): string[] {
+  if (room <= 0) return [];
+  const out: string[] = [];
+  for (const m of mainsOf(index)) {
+    if (s.events[String(m.id)]?.assets !== 'done') continue;
+    for (const g of m.groups ?? []) if (MAIN_BANNER_NAME.test(g.banner) && !s.mainBanner?.[g.banner] && !out.includes(g.banner)) out.push(g.banner);
+  }
+  return out.slice(0, room);
+}
+
+export function recordMainBanner(s: PipelineState, name: string, status: 'done' | 'missing' | 'error'): void {
+  if (status === 'error') return;
+  (s.mainBanner ??= {})[name] = status;
+  if (status === 'done') s.pendingDeploy = true;
 }
 
 export function recordBanner(s: PipelineState, id: number, status: 'done' | 'missing' | 'error'): void {

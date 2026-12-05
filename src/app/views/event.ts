@@ -1,5 +1,5 @@
 import { h } from '../../render/dom';
-import { charsOf, eventById, eventLabel, isMain, neighbours, unitOf, vsWorld, type EpRef, type EventInfo } from '../catalog';
+import { charsOf, eventById, eventLabel, isMain, neighbours, unitOf, vsWorld, type EpRef, type EventInfo, type MainGroup } from '../catalog';
 import { bannerUrl, isReadable, type Manifest } from '../load';
 import { libraryLink, navLink, siteFooter, siteHeader, viewMissing } from './common';
 
@@ -70,8 +70,9 @@ export function viewEvent(id: number, manifest: Manifest): HTMLElement[] {
 /** The number column of a main-story episode: 序 for the prologue, the chapter number otherwise. */
 const chapterMark = (ep: EpRef): string => (ep[3] === '序幕' ? '序' : /^第(\d+)章$/.exec(ep[3] ?? '')?.[1] ?? String(ep[0]));
 
-/** A main-story chapter (spec 2026-12-06): the event page's layout without dates, banner or neighbours. VIRTUAL
- *  SINGER's episodes are listed per unit SEKAI, four each, under the unit's name. */
+/** A main-story chapter (spec 2026-12-06): the event page's layout without dates or neighbours. Each episode group
+ *  shows its banner as a picture (it carries large lettering, so it is not used as a faded backdrop) and the
+ *  official outline: a band's single group right under the head, VIRTUAL SINGER's five per unit SEKAI. */
 function viewMainStory(e: EventInfo, manifest: Manifest): HTMLElement[] {
   const available = new Set(manifest.episodes);
   const readable = e.eps.filter(x => available.has(x[2]));
@@ -90,6 +91,14 @@ function viewMainStory(e: EventInfo, manifest: Manifest): HTMLElement[] {
   const [unitName, unitColor] = unitOf(e.unit);
   const status = readable.length === e.eps.length ? null
     : readable.length ? `可讀 ${readable.length}/${e.eps.length} 話，其餘尚未提供。` : '這段主線的漫畫尚未提供，先列出各話標題。';
+  const meta = new Map((e.groups ?? []).map(g => [g.world, g]));
+  const intro = (g: MainGroup | undefined): HTMLElement[] => {
+    const src = g ? bannerUrl(manifest, g.banner) : null;
+    return [
+      src ? h('img', { class: 'group-banner', src, alt: '', width: '488', height: '208', loading: 'lazy', decoding: 'async' }) : null,
+      g?.outline ? h('p', { class: 'outline' }, g.outline) : null,
+    ].filter((x): x is HTMLElement => !!x);
+  };
   return [
     ...siteHeader({ title: '主線劇情', sub: unitName }),
     libraryLink('back-link', '← 主線劇情', 'main'),
@@ -99,8 +108,9 @@ function viewMainStory(e: EventInfo, manifest: Manifest): HTMLElement[] {
       h('p', { class: 'evmeta' }, h('span', {}, `${e.eps.length} 話`)),
       castRow(e),
       status ? h('p', { class: 'evstatus' }, status) : null),
-    ...groups.flatMap(([world, eps]) => [world ? h('h2', { class: 'eps-group' }, unitOf(world)[0]) : null, list(eps)])
-      .filter((x): x is HTMLElement => !!x),
+    ...groups.flatMap(([world, eps]) => world
+      ? [h('h2', { class: 'eps-group' }, unitOf(world)[0]), ...intro(meta.get(world)), list(eps)]
+      : [...intro(meta.get(null)), list(eps)]),
     siteFooter(),
   ];
 }

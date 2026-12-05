@@ -7,7 +7,11 @@ export interface EventInfo {
   /** Featured (event-card) character ids; absent in indexes built before 2026-11-06. */
   chars?: number[];
   eps: EpRef[];
+  /** Main-story chapters only (spec 2026-12-06): episode groups with their banner name, the unit SEKAI a VIRTUAL
+   *  SINGER group is set in, and the official outline. */
+  groups?: MainGroup[];
 }
+export interface MainGroup { banner: string; world: string | null; outline: string }
 export interface CharacterInfo { id: number; first: string; given: string; unit: string; color: string }
 
 export const EVENTS = index.events as unknown as EventInfo[];
@@ -33,6 +37,8 @@ export const MAINS: EventInfo[] = ((index as { mains?: unknown[] }).mains as Eve
 const MAIN_IDS = new Set(MAINS.map(m => m.id));
 export const isMain = (e: { id: number }) => MAIN_IDS.has(e.id);
 export const eventById = new Map([...EVENTS, ...MAINS].map(e => [e.id, e]));
+/** The banner a story's list row and page show: an event's home banner, a main-story chapter's first group banner. */
+export const bannerOf = (e: EventInfo): string | null => (isMain(e) ? e.groups?.[0]?.banner ?? null : e.bundle);
 
 // VIRTUAL SINGER's chapter visits each unit's SEKAI four episodes at a time; the scenario id names the unit.
 const VS_WORLD: Record<string, string> = { leo: 'light_sound', mmj: 'idol', street: 'street', wonder: 'theme_park', nightcode: 'school_refusal' };

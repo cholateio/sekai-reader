@@ -759,6 +759,42 @@ class BannersTest(unittest.TestCase):
         self.assertEqual(last['events'], [{'id': 4, 'status': 'done'}, {'id': 3, 'status': 'done'}])
 
 
+    def test_cli_main_story_banners_share_the_cap_and_need_a_fetched_chapter(self):
+        import io
+        from contextlib import redirect_stdout
+        self.assertEqual(fe.main_banner_urls('main_lightsound'), [
+            'https://storage.pjsk.moe/sekai-tw-assets/unit_story/main_lightsound/screen_image/banner_unit_story.webp',
+            'https://storage.sekai.best/sekai-tc-assets/unit_story/main_lightsound/screen_image/banner_unit_story.webp'])
+        idx = os.path.join(self.out, 'index.json')
+        mains = [{'id': 9005, 'bundle': 'light-sound-story-chapter', 'eps': [], 'groups': [{'banner': 'main_lightsound'}]},
+                 {'id': 9001, 'bundle': 'piapro-story-chapter', 'eps': [], 'groups': [{'banner': 'main_idol_piapro'}, {'banner': 'main_street_piapro'}]},
+                 {'id': 9003, 'bundle': 'idol-story-chapter', 'eps': [], 'groups': [{'banner': 'main_idol'}]}]
+        with open(idx, 'w', encoding='utf-8') as f:
+            json.dump({'events': [dict(self.E9, id=1, bundle='event_b1')], 'mains': mains, 'chars': []}, f)
+        st = os.path.join(self.out, 'state.json')
+        with open(st, 'w', encoding='utf-8') as f:
+            json.dump({'events': {'1': {'assets': 'done'}, '9005': {'assets': 'done'}, '9001': {'assets': 'done'}, '9003': {'assets': 'pending'}},
+                       'mainBanner': {'main_street_piapro': 'missing'}}, f)
+        # Chapter not fetched, already recorded, unknown name, or five in all: refused before any request.
+        for arg in ['main_idol', 'main_street_piapro', 'main_nope', 'main_lightsound,main_lightsound', '1,main_lightsound,main_idol_piapro,main_x,main_y']:
+            buf, opener = io.StringIO(), FakeOpener()
+            with redirect_stdout(buf):
+                self.assertEqual(fe.main(['--banners', arg, '--index', idx, '--state', st], opener=opener, sleep=lambda s: None), 1, arg)
+            self.assertEqual(opener.requests, [], arg)
+        buf = io.StringIO()
+        primary_url = fe.main_banner_urls('main_lightsound')[0]
+        opener = FakeOpener({banner_primary('event_b1'): WEBP, primary_url: WEBP}, missing=fe.main_banner_urls('main_idol_piapro'))
+        with redirect_stdout(buf):
+            code = fe.main(['--banners', '1,main_lightsound,main_idol_piapro', '--index', idx, '--state', st, '--out', self.out],
+                           opener=opener, sleep=lambda s: None, log=lambda *a: None)
+        self.assertEqual(code, 0)
+        last = json.loads(buf.getvalue().strip().splitlines()[-1])
+        self.assertEqual(last['events'], [{'id': 1, 'status': 'done'}])
+        self.assertEqual(last['mains'], [{'name': 'main_lightsound', 'status': 'done'}, {'name': 'main_idol_piapro', 'status': 'missing'}])
+        self.assertEqual(last['requests'], 4)
+        self.assertTrue(os.path.exists(os.path.join(self.out, 'banner', 'main_lightsound.webp')))
+
+
 PNG = b'\x89PNG\r\n\x1a\n' + b'\0' * 16
 ATLAS = b'\nsekai_atlas.png\nsize:1024,512\n'
 SKEL = b'\xe1\r\x17\x90\r\xc4\xd7\xd7\x074.1.23\xc3' + b'\0' * 32

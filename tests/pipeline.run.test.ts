@@ -815,3 +815,32 @@ test('plan：小人發布失敗過就算有工作（下一輪重試），成功�
   expect((await runOnce(t.deps, { phase: 'fetch' })).deploy).toBe(true);
   expect((await runOnce(t.deps, { phase: 'plan' })).work ?? []).not.toContain('chibi publish retry');
 });
+
+test('主線橫幅：用活動橫幅留下的名額，一輪合計最多 4 張；404 記 missing，壞檔清掉 done 重抓', async () => {
+  const t = setup({ fetch: () => ({ status: 'done', requests: 1, sids: [] }) });
+  const idx = JSON.parse(fs.readFileSync(t.deps.indexPath, 'utf8')) as IndexFile;
+  idx.mains = [{ id: 9001, name: '', date: '', bundle: 'piapro-story-chapter', closed: null, eps: [[4, 'x', 'vsleo_01_01']],
+    groups: ['main_lightsound_piapro', 'main_idol_piapro', 'main_street_piapro', 'main_themepark_piapro', 'main_schoolrefusal_piapro'].map(banner => ({ banner })) }];
+  fs.writeFileSync(t.deps.indexPath, JSON.stringify(idx));
+  await runOnce(t.deps, { phase: 'fetch' });
+  const s0 = t.state();
+  s0.events['173'].assets = 'done';
+  s0.events['9001'].assets = 'done';
+  fs.writeFileSync(t.deps.statePath, JSON.stringify(s0));
+  const asked: [number[], string[]][] = [];
+  t.deps.fetchBanners = async (ids, mains = []) => {
+    asked.push([ids, mains]);
+    return { status: 'done', requests: ids.length + mains.length, events: ids.map(id => ({ id, status: 'done' as const })),
+      mains: mains.map(name => ({ name, status: name === 'main_idol_piapro' ? 'missing' as const : 'done' as const })) };
+  };
+  const r = await runOnce(t.deps, { phase: 'fetch' });
+  expect(asked[0]).toEqual([[173], ['main_lightsound_piapro', 'main_idol_piapro', 'main_street_piapro']]);
+  expect(t.state().mainBanner).toEqual({ main_lightsound_piapro: 'done', main_idol_piapro: 'missing', main_street_piapro: 'done' });
+  expect(r.banners!.done).toEqual([173, 'main_lightsound_piapro', 'main_street_piapro']);
+  t.deps.buildBanners = async () => ({ ok: true, built: 0, changed: false, failed: ['main_street_piapro'] });
+  await runOnce(t.deps, { phase: 'fetch' });
+  expect(asked[1]).toEqual([[], ['main_themepark_piapro', 'main_schoolrefusal_piapro']]);
+  expect(t.state().mainBanner!.main_street_piapro).toBeUndefined();
+  await runOnce(t.deps, { phase: 'fetch' });
+  expect(asked[2]).toEqual([[], ['main_street_piapro']]);
+});
