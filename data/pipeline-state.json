@@ -7,7 +7,7 @@
   "2026-11-06": 78.130314,
   "2026-11-07": 15.220718,
   "2026-11-08": 0.085086,
-  "2026-12-05": 4.386928
+  "2026-12-05": 3.503148
  },
  "events": {
   "1": {
@@ -7742,35 +7742,35 @@
    "failures": 0,
    "eps": {
     "event_182_01": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "event_182_02": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "event_182_03": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "event_182_04": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "event_182_05": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "event_182_06": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "event_182_07": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "event_182_08": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     }
    },
@@ -7986,25 +7986,7 @@
    }
   }
  },
- "batches": [
-  {
-   "id": "msgbatch_01RvgtDAWUJ71WFktqek3ufA",
-   "day": "2026-12-05",
-   "eventId": 182,
-   "sids": [
-    "event_182_01",
-    "event_182_02",
-    "event_182_03",
-    "event_182_04",
-    "event_182_05",
-    "event_182_06",
-    "event_182_07",
-    "event_182_08"
-   ],
-   "estUsd": 1.36629,
-   "promptVersion": "v4-caps"
-  }
- ],
+ "batches": [],
  "knownBatches": {
   "msgbatch_019NZj12dSfVNmjjvNRg3HzJ": "2026-11-04",
   "msgbatch_01JbfNt2acE6QhAYYXQBWzED": "2026-11-04",
@@ -8407,7 +8389,7 @@
   "msgbatch_01DudKh2bpqMmGNTWn6AqxHD": "2026-12-05",
   "msgbatch_01RvgtDAWUJ71WFktqek3ufA": "2026-12-05"
  },
- "pendingDeploy": false,
+ "pendingDeploy": true,
  "promptVersion": "v4-caps",
  "deployedSite": "f517cfef62ab87ae18120603c7e2c4c9b8f28683ea7dd5c70e0e0f34eaa33cbb",
  "chibiSkel": "done",
