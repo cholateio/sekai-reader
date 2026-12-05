@@ -23,9 +23,9 @@
 }
 .comic .bb .bo { position: absolute; z-index: -1; overflow: visible; pointer-events: none; }
 /* Speakers without a figure (side characters, 「？？？」, crowds) are named on a plate sitting on the outline. */
-.comic .bb.named { margin-top: 13px; padding-top: 13px; }
+.comic .bb.named { margin-top: 17px; padding-top: 13px; }
 .comic .bb .np {
-  position: absolute; left: 12px; top: -10px; padding: 1px 8px; border-radius: 5px; border: 1.5px solid var(--line-ink);
+  position: absolute; left: 12px; top: -14px; padding: 1px 8px; border-radius: 5px; border: 1.5px solid var(--line-ink);
   background: #7b8496; color: #fff; font: 700 12px/1.5 var(--font-body); white-space: nowrap; letter-spacing: .04em;
 }
 /* Room for the outline outside the text box: ~3px frame on top, tail (12px) and stroke below. */
