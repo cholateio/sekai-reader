@@ -7,7 +7,7 @@
   "2026-11-06": 78.130314,
   "2026-11-07": 15.220718,
   "2026-11-08": 0.085086,
-  "2026-12-05": 9.74323
+  "2026-12-05": 11.065872
  },
  "events": {
   "1": {
@@ -7983,7 +7983,8 @@
      "s": "manual",
      "tries": 0
     }
-   }
+   },
+   "banner": "done"
   },
   "9001": {
    "kind": "new",
@@ -8074,94 +8075,95 @@
   },
   "9002": {
    "kind": "new",
-   "assets": "pending",
+   "assets": "done",
    "failures": 0,
    "eps": {
     "wonder_01_00": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "wonder_01_01": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "wonder_01_02": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "wonder_01_03": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "wonder_01_04": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "wonder_01_05": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "wonder_01_06": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "wonder_01_07": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "wonder_01_08": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "wonder_01_09": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "wonder_01_10": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "wonder_01_11": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "wonder_01_12": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "wonder_01_13": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "wonder_01_14": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "wonder_01_15": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "wonder_01_16": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "wonder_01_17": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "wonder_01_18": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "wonder_01_19": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "wonder_01_20": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     }
-   }
+   },
+   "assetsAt": "2026-12-05T21:25:45.252Z"
   },
   "9003": {
    "kind": "new",
@@ -8261,87 +8263,87 @@
    "failures": 0,
    "eps": {
     "street_01_00": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "street_01_01": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "street_01_02": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "street_01_03": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "street_01_04": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "street_01_05": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "street_01_06": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "street_01_07": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "street_01_08": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "street_01_09": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "street_01_10": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "street_01_11": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "street_01_12": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "street_01_13": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "street_01_14": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "street_01_15": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "street_01_16": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "street_01_17": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "street_01_18": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "street_01_19": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "street_01_20": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     }
    },
@@ -8533,33 +8535,33 @@
  },
  "batches": [
   {
-   "id": "msgbatch_01UkimgazEX6pTn55AvTqg7h",
+   "id": "msgbatch_01WsWpAGMC4Zz63vegmzXveM",
    "day": "2026-12-05",
-   "eventId": 9004,
+   "eventId": 9002,
    "sids": [
-    "street_01_00",
-    "street_01_01",
-    "street_01_02",
-    "street_01_03",
-    "street_01_04",
-    "street_01_05",
-    "street_01_06",
-    "street_01_07",
-    "street_01_08",
-    "street_01_09",
-    "street_01_10",
-    "street_01_11",
-    "street_01_12",
-    "street_01_13",
-    "street_01_14",
-    "street_01_15",
-    "street_01_16",
-    "street_01_17",
-    "street_01_18",
-    "street_01_19",
-    "street_01_20"
+    "wonder_01_00",
+    "wonder_01_01",
+    "wonder_01_02",
+    "wonder_01_03",
+    "wonder_01_04",
+    "wonder_01_05",
+    "wonder_01_06",
+    "wonder_01_07",
+    "wonder_01_08",
+    "wonder_01_09",
+    "wonder_01_10",
+    "wonder_01_11",
+    "wonder_01_12",
+    "wonder_01_13",
+    "wonder_01_14",
+    "wonder_01_15",
+    "wonder_01_16",
+    "wonder_01_17",
+    "wonder_01_18",
+    "wonder_01_19",
+    "wonder_01_20"
    ],
-   "estUsd": 3.5898659999999993,
+   "estUsd": 3.5803619999999996,
    "promptVersion": "v4-caps"
   }
  ],
@@ -8966,9 +8968,10 @@
   "msgbatch_01RvgtDAWUJ71WFktqek3ufA": "2026-12-05",
   "msgbatch_01CUkdUBP1uL6Xc82FMaJvpQ": "2026-12-05",
   "msgbatch_013ua7PuMxtzByGtY35r3RNz": "2026-12-05",
-  "msgbatch_01UkimgazEX6pTn55AvTqg7h": "2026-12-05"
+  "msgbatch_01UkimgazEX6pTn55AvTqg7h": "2026-12-05",
+  "msgbatch_01WsWpAGMC4Zz63vegmzXveM": "2026-12-05"
  },
- "pendingDeploy": false,
+ "pendingDeploy": true,
  "promptVersion": "v4-caps",
  "deployedSite": "63ea696dbfc1172f050c8696f8a302953397ae5daccbc4ce7cab713052292467",
  "chibiSkel": "done",
@@ -9097,6 +9100,7 @@
  "mainBanner": {
   "main_lightsound": "done",
   "main_idol": "done",
-  "main_street": "done"
+  "main_street": "done",
+  "main_themepark": "done"
  }
 }
