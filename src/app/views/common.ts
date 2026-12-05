@@ -50,6 +50,14 @@ function recentSection(): HTMLElement[] {
   })];
 }
 
+/** Other fan sites, opened in a new tab without sending this site as the referrer (owner, 2026-12-05). */
+const EXTERNAL: [string, string][] = [['https://sekai-archive.vercel.app/', '榜線工具']];
+
+function externalSection(): HTMLElement[] {
+  return [h('p', { class: 'drawer-label' }, '外部連結'), ...EXTERNAL.map(([href, label]) =>
+    h('a', { class: 'drawer-item', href, target: '_blank', rel: 'noopener noreferrer' }, h('span', {}, label), h('small', { 'aria-hidden': 'true' }, '↗')))];
+}
+
 export interface HeaderOpts {
   /** Shown in the header bar and at the top of the drawer. */
   title?: string;
@@ -75,6 +83,7 @@ export function siteHeader(o: HeaderOpts = {}): HTMLElement[] {
     h('a', { class: 'drawer-item', 'data-go': 'library', href: '#library' }, '首頁'),
     o.items ?? [],
     recentSection(),
+    externalSection(),
     [h('hr', { class: 'drawer-sep' }), ...(o.settings ?? []), darkToggle()]);
   const setOpen = (open: boolean) => {
     drawer.hidden = scrim.hidden = !open;

@@ -66,6 +66,16 @@ test('側邊欄段落順序：首頁 → 本頁導覽 → 最近閱讀 → 設�
   expect(at('a[href="#library"]')).toBeLessThan(at('a[href="#event-173"]'));
   expect(at('a[href="#event-173"]')).toBeLessThan(at('a[href="#read-173-1"]'));
   expect(at('a[href="#read-173-1"]')).toBeLessThan(at('hr.drawer-sep'));
+  expect(at('a[href="#read-173-1"]')).toBeLessThan(at('a[href^="https://"]'));
+  expect(at('a[href^="https://"]')).toBeLessThan(at('hr.drawer-sep'));
+});
+test('側邊欄外部連結：榜線工具在每頁都有，開新分頁、不帶來源', () => {
+  mount(siteHeader({ title: 'x' }));
+  const a = drawer().querySelector('a[href="https://sekai-archive.vercel.app/"]') as HTMLAnchorElement;
+  expect(a.textContent).toContain('榜線工具');
+  expect(a.target).toBe('_blank');
+  expect(a.rel.split(' ').sort()).toEqual(['noopener', 'noreferrer']);
+  expect(drawer().textContent).toContain('外部連結');
 });
 
 import { EVENTS, eventLabel, eventShort, neighbours } from '../src/app/catalog';
