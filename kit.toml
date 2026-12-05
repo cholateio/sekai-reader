@@ -10,3 +10,10 @@ protected = [              # no-touch globs (repo-relative, `*` crosses `/`). Pr
 # [privacy]                              # per-repo guard/audit exceptions (diff-visible)
 # allow_paths = ["docs/media/*"]         # skip R3–R7 for these paths (never R1/R2)
 # allow_literals = ["owner-cloud-uid"]   # names from privacy.local.toml [[literal]].name — never values
+
+[verify.fast]
+unit = "npm test"
+types = "npx tsc --noEmit"
+
+[verify.slow]
+build = "npm run build"
