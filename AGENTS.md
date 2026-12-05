@@ -39,7 +39,7 @@ A static web reader that turns Project SEKAI Traditional Chinese event stories i
 - Main-story chapters (the units' unit stories, `mains` in the index; owner-approved 2026-12-06) are fetched like events: same mirrors, budget, gap and fallback, from `scenario/unitstory/`. The guideline allows posting main stories, so they have no close time to wait for; membership in `mains` decides that, never a row field. A chapter is fetched only when no closed event is waiting (events always come first), and it gets no banner.
 - Storyboards contain structure only (line numbers, framing); dialogue text must never be written into a storyboard.
 - No full-panel halftone and no animated SVG filters in the comic (user-rejected noise; iOS performance).
-- Path-type constraints are mirrored in `kit.toml [protected]`; keep the two in sync (one glob per line).
+- Only never-edit paths (any edit is wrong: applied migrations, raw source files) are mirrored in `kit.toml [protected]`, one glob per line; a rule about how to change a file stays prose here.
 
 ## Conventions
 
