@@ -1,0 +1,1059 @@
+{
+ "meta": {
+  "director": "ai",
+  "promptVersion": "v4-caps",
+  "model": "claude-opus-5-5",
+  "generatedAt": "2026-12-05"
+ },
+ "panels": [
+  {
+   "t": "est",
+   "l": [
+    0
+   ],
+   "caps": [
+    0,
+    1
+   ],
+   "edge": 0,
+   "cam": {
+    "focus": [
+     0.5,
+     0.5
+    ],
+    "zoom": 1
+   },
+   "sfx": "嘩啦",
+   "tone": "day",
+   "wide": true
+  },
+  {
+   "t": "pop",
+   "l": [
+    1
+   ],
+   "edge": 1,
+   "cam": {
+    "focus": [
+     0.3,
+     0.4
+    ],
+    "zoom": 1.5,
+    "blur": 1.5
+   },
+   "fx": "sparkle",
+   "tone": "day"
+  },
+  {
+   "t": "talk",
+   "l": [
+    2,
+    3
+   ],
+   "edge": -1,
+   "cam": {
+    "focus": [
+     0.7,
+     0.6
+    ],
+    "zoom": 1.3
+   },
+   "tone": "day"
+  },
+  {
+   "t": "beat",
+   "l": [
+    4
+   ],
+   "edge": 1,
+   "cam": {
+    "focus": [
+     0.55,
+     0.5
+    ],
+    "zoom": 1.35
+   },
+   "tone": "day"
+  },
+  {
+   "t": "pop",
+   "l": [
+    5
+   ],
+   "edge": 0,
+   "cam": {
+    "focus": [
+     0.25,
+     0.35
+    ],
+    "zoom": 1.5,
+    "blur": 1.5
+   },
+   "fx": "sparkle",
+   "tone": "day"
+  },
+  {
+   "t": "talk",
+   "l": [
+    6
+   ],
+   "edge": -1,
+   "cam": {
+    "focus": [
+     0.75,
+     0.45
+    ],
+    "zoom": 1.3
+   },
+   "tone": "day"
+  },
+  {
+   "t": "talk",
+   "l": [
+    7,
+    8
+   ],
+   "edge": 1,
+   "cam": {
+    "focus": [
+     0.4,
+     0.6
+    ],
+    "zoom": 1.25
+   },
+   "tone": "day"
+  },
+  {
+   "t": "pair",
+   "l": [
+    9,
+    10
+   ],
+   "edge": -1,
+   "cam": {
+    "focus": [
+     0.65,
+     0.55
+    ],
+    "zoom": 1.3
+   },
+   "shape": [
+    "shout",
+    "round"
+   ],
+   "tone": "day"
+  },
+  {
+   "t": "talk",
+   "l": [
+    11,
+    12
+   ],
+   "edge": 0,
+   "cam": {
+    "focus": [
+     0.3,
+     0.5
+    ],
+    "zoom": 1.35
+   },
+   "tone": "day"
+  },
+  {
+   "t": "talk",
+   "l": [
+    13,
+    14
+   ],
+   "edge": 1,
+   "cam": {
+    "focus": [
+     0.7,
+     0.4
+    ],
+    "zoom": 1.25
+   },
+   "tone": "day"
+  },
+  {
+   "t": "beat",
+   "l": [
+    15
+   ],
+   "edge": -1,
+   "cam": {
+    "focus": [
+     0.5,
+     0.55
+    ],
+    "zoom": 1.4
+   },
+   "tone": "day"
+  },
+  {
+   "t": "talk",
+   "l": [
+    16
+   ],
+   "edge": 1,
+   "cam": {
+    "focus": [
+     0.35,
+     0.45
+    ],
+    "zoom": 1.3
+   },
+   "tone": "day"
+  },
+  {
+   "t": "pair",
+   "l": [
+    17,
+    18
+   ],
+   "edge": 0,
+   "cam": {
+    "focus": [
+     0.75,
+     0.6
+    ],
+    "zoom": 1.3
+   },
+   "tone": "day"
+  },
+  {
+   "t": "talk",
+   "l": [
+    19,
+    20
+   ],
+   "edge": -1,
+   "cam": {
+    "focus": [
+     0.6,
+     0.5
+    ],
+    "zoom": 1.2
+   },
+   "tone": "day"
+  },
+  {
+   "t": "talk",
+   "l": [
+    21
+   ],
+   "edge": 1,
+   "cam": {
+    "focus": [
+     0.3,
+     0.6
+    ],
+    "zoom": 1.35
+   },
+   "tone": "day"
+  },
+  {
+   "t": "pair",
+   "l": [
+    22,
+    23
+   ],
+   "edge": -1,
+   "cam": {
+    "focus": [
+     0.7,
+     0.45
+    ],
+    "zoom": 1.3
+   },
+   "tone": "day"
+  },
+  {
+   "t": "talk",
+   "l": [
+    24
+   ],
+   "edge": 0,
+   "cam": {
+    "focus": [
+     0.45,
+     0.4
+    ],
+    "zoom": 1.25
+   },
+   "tone": "day"
+  },
+  {
+   "t": "inset",
+   "l": [
+    25,
+    26
+   ],
+   "edge": 1,
+   "cam": {
+    "focus": [
+     0.25,
+     0.55
+    ],
+    "zoom": 1.3
+   },
+   "tone": "day"
+  },
+  {
+   "t": "talk",
+   "l": [
+    27,
+    28
+   ],
+   "edge": -1,
+   "cam": {
+    "focus": [
+     0.65,
+     0.6
+    ],
+    "zoom": 1.35
+   },
+   "tone": "day"
+  },
+  {
+   "t": "pop",
+   "l": [
+    29
+   ],
+   "edge": 1,
+   "cam": {
+    "focus": [
+     0.4,
+     0.35
+    ],
+    "zoom": 1.5,
+    "blur": 1.5
+   },
+   "fx": "sparkle",
+   "tone": "day"
+  },
+  {
+   "t": "talk",
+   "l": [
+    30,
+    31
+   ],
+   "edge": 0,
+   "cam": {
+    "focus": [
+     0.7,
+     0.5
+    ],
+    "zoom": 1.25
+   },
+   "tone": "day"
+  },
+  {
+   "t": "close",
+   "l": [
+    32,
+    33
+   ],
+   "edge": -1,
+   "cam": {
+    "focus": [
+     0.3,
+     0.4
+    ],
+    "zoom": 1.8,
+    "blur": 3
+   },
+   "tone": "day"
+  },
+  {
+   "t": "pop",
+   "l": [
+    34
+   ],
+   "edge": 1,
+   "cam": {
+    "focus": [
+     0.6,
+     0.45
+    ],
+    "zoom": 1.5,
+    "blur": 1.5
+   },
+   "tone": "day"
+  },
+  {
+   "t": "talk",
+   "l": [
+    35,
+    36
+   ],
+   "edge": -1,
+   "cam": {
+    "focus": [
+     0.45,
+     0.6
+    ],
+    "zoom": 1.3
+   },
+   "tone": "day"
+  },
+  {
+   "t": "talk",
+   "l": [
+    37,
+    38
+   ],
+   "edge": 0,
+   "cam": {
+    "focus": [
+     0.75,
+     0.5
+    ],
+    "zoom": 1.25
+   },
+   "tone": "day"
+  },
+  {
+   "t": "beat",
+   "l": [
+    39
+   ],
+   "edge": 1,
+   "cam": {
+    "focus": [
+     0.35,
+     0.5
+    ],
+    "zoom": 1.4
+   },
+   "tone": "day"
+  },
+  {
+   "t": "close",
+   "l": [
+    40
+   ],
+   "edge": -1,
+   "cam": {
+    "focus": [
+     0.55,
+     0.4
+    ],
+    "zoom": 1.9,
+    "blur": 3
+   },
+   "tone": "day"
+  },
+  {
+   "t": "impact",
+   "l": [
+    41
+   ],
+   "edge": 1,
+   "cam": {
+    "focus": [
+     0.3,
+     0.4
+    ],
+    "zoom": 1.2
+   },
+   "tone": "day"
+  },
+  {
+   "t": "shout",
+   "l": [
+    42
+   ],
+   "edge": -1,
+   "cam": {
+    "focus": [
+     0.5,
+     0.5
+    ],
+    "zoom": 1.3
+   },
+   "cast": [
+    "實乃理",
+    "瑞希",
+    "心羽"
+   ],
+   "tone": "day"
+  },
+  {
+   "t": "talk",
+   "l": [
+    43,
+    44
+   ],
+   "edge": 1,
+   "cam": {
+    "focus": [
+     0.7,
+     0.6
+    ],
+    "zoom": 1.25
+   },
+   "tone": "day"
+  },
+  {
+   "t": "beat",
+   "l": [
+    45
+   ],
+   "edge": 0,
+   "cam": {
+    "focus": [
+     0.4,
+     0.55
+    ],
+    "zoom": 1.4
+   },
+   "tone": "day"
+  },
+  {
+   "t": "trans",
+   "l": [],
+   "caps": [
+    2
+   ],
+   "edge": 0
+  },
+  {
+   "t": "est",
+   "l": [
+    46
+   ],
+   "caps": [
+    3
+   ],
+   "edge": 0,
+   "cam": {
+    "focus": [
+     0.5,
+     0.5
+    ],
+    "zoom": 1
+   },
+   "tone": "day",
+   "wide": true
+  },
+  {
+   "t": "talk",
+   "l": [
+    47,
+    48,
+    49
+   ],
+   "edge": 1,
+   "cam": {
+    "focus": [
+     0.5,
+     0.35
+    ],
+    "zoom": 1.25
+   },
+   "tone": "day"
+  },
+  {
+   "t": "close",
+   "l": [
+    50,
+    51
+   ],
+   "edge": -1,
+   "cam": {
+    "focus": [
+     0.3,
+     0.6
+    ],
+    "zoom": 1.8,
+    "blur": 3
+   },
+   "tone": "day"
+  },
+  {
+   "t": "beat",
+   "l": [
+    52
+   ],
+   "edge": 1,
+   "cam": {
+    "focus": [
+     0.7,
+     0.5
+    ],
+    "zoom": 1.4
+   },
+   "tone": "day"
+  },
+  {
+   "t": "close",
+   "l": [
+    53
+   ],
+   "edge": 0,
+   "cam": {
+    "focus": [
+     0.5,
+     0.35
+    ],
+    "zoom": 1.9,
+    "blur": 3
+   },
+   "tone": "day"
+  },
+  {
+   "t": "talk",
+   "l": [
+    54,
+    55
+   ],
+   "edge": -1,
+   "cam": {
+    "focus": [
+     0.75,
+     0.55
+    ],
+    "zoom": 1.25
+   },
+   "tone": "day"
+  },
+  {
+   "t": "inset",
+   "l": [
+    56,
+    57
+   ],
+   "edge": 1,
+   "cam": {
+    "focus": [
+     0.35,
+     0.45
+    ],
+    "zoom": 1.3
+   },
+   "tone": "day"
+  },
+  {
+   "t": "beat",
+   "l": [
+    58
+   ],
+   "edge": -1,
+   "cam": {
+    "focus": [
+     0.6,
+     0.6
+    ],
+    "zoom": 1.4
+   },
+   "tone": "day"
+  },
+  {
+   "t": "pair",
+   "l": [
+    59,
+    60
+   ],
+   "edge": 0,
+   "cam": {
+    "focus": [
+     0.5,
+     0.4
+    ],
+    "zoom": 1.3
+   },
+   "tone": "day"
+  },
+  {
+   "t": "talk",
+   "l": [
+    61
+   ],
+   "edge": 1,
+   "cam": {
+    "focus": [
+     0.3,
+     0.55
+    ],
+    "zoom": 1.25
+   },
+   "tone": "day"
+  },
+  {
+   "t": "reveal",
+   "l": [
+    62
+   ],
+   "edge": -1,
+   "cam": {
+    "focus": [
+     0.5,
+     0.4
+    ],
+    "zoom": 1.15,
+    "blur": 2
+   },
+   "big": "quote",
+   "fx": "sparkle",
+   "tone": "day"
+  },
+  {
+   "t": "beat",
+   "l": [
+    63
+   ],
+   "edge": 1,
+   "cam": {
+    "focus": [
+     0.7,
+     0.5
+    ],
+    "zoom": 1.4
+   },
+   "tone": "day"
+  },
+  {
+   "t": "talk",
+   "l": [
+    64,
+    65
+   ],
+   "edge": 0,
+   "cam": {
+    "focus": [
+     0.4,
+     0.35
+    ],
+    "zoom": 1.3
+   },
+   "tone": "day"
+  },
+  {
+   "t": "pair",
+   "l": [
+    66,
+    67
+   ],
+   "edge": -1,
+   "cam": {
+    "focus": [
+     0.25,
+     0.6
+    ],
+    "zoom": 1.3
+   },
+   "tone": "day"
+  },
+  {
+   "t": "beat",
+   "l": [
+    68
+   ],
+   "edge": 1,
+   "cam": {
+    "focus": [
+     0.6,
+     0.45
+    ],
+    "zoom": 1.4
+   },
+   "tone": "day"
+  },
+  {
+   "t": "talk",
+   "l": [
+    69,
+    70
+   ],
+   "edge": -1,
+   "cam": {
+    "focus": [
+     0.5,
+     0.55
+    ],
+    "zoom": 1.25
+   },
+   "tone": "day"
+  },
+  {
+   "t": "mono",
+   "l": [
+    71
+   ],
+   "edge": 0,
+   "cam": {
+    "focus": [
+     0.35,
+     0.5
+    ],
+    "zoom": 1.6,
+    "blur": 4
+   },
+   "tone": "day"
+  },
+  {
+   "t": "beat",
+   "l": [
+    72
+   ],
+   "edge": 1,
+   "cam": {
+    "focus": [
+     0.55,
+     0.6
+    ],
+    "zoom": 1.4
+   },
+   "sfx": "唰",
+   "tone": "day"
+  },
+  {
+   "t": "reveal",
+   "l": [
+    73
+   ],
+   "edge": -1,
+   "cam": {
+    "focus": [
+     0.5,
+     0.4
+    ],
+    "zoom": 1.15,
+    "blur": 2
+   },
+   "tone": "day"
+  },
+  {
+   "t": "pair",
+   "l": [
+    74,
+    75
+   ],
+   "edge": 1,
+   "cam": {
+    "focus": [
+     0.7,
+     0.45
+    ],
+    "zoom": 1.3
+   },
+   "tone": "day"
+  },
+  {
+   "t": "beat",
+   "l": [
+    76
+   ],
+   "edge": 0,
+   "cam": {
+    "focus": [
+     0.3,
+     0.5
+    ],
+    "zoom": 1.4
+   },
+   "tone": "day"
+  },
+  {
+   "t": "pop",
+   "l": [
+    77
+   ],
+   "edge": -1,
+   "cam": {
+    "focus": [
+     0.6,
+     0.4
+    ],
+    "zoom": 1.5,
+    "blur": 1.5
+   },
+   "tone": "day"
+  },
+  {
+   "t": "talk",
+   "l": [
+    78,
+    79
+   ],
+   "edge": 1,
+   "cam": {
+    "focus": [
+     0.4,
+     0.55
+    ],
+    "zoom": 1.3
+   },
+   "tone": "day"
+  },
+  {
+   "t": "beat",
+   "l": [
+    80
+   ],
+   "edge": -1,
+   "cam": {
+    "focus": [
+     0.75,
+     0.5
+    ],
+    "zoom": 1.4
+   },
+   "tone": "day"
+  },
+  {
+   "t": "talk",
+   "l": [
+    81,
+    82
+   ],
+   "edge": 0,
+   "cam": {
+    "focus": [
+     0.5,
+     0.35
+    ],
+    "zoom": 1.25
+   },
+   "tone": "day"
+  },
+  {
+   "t": "inset",
+   "l": [
+    83,
+    84
+   ],
+   "edge": 1,
+   "cam": {
+    "focus": [
+     0.3,
+     0.6
+    ],
+    "zoom": 1.3
+   },
+   "tone": "day"
+  },
+  {
+   "t": "talk",
+   "l": [
+    85,
+    86
+   ],
+   "edge": -1,
+   "cam": {
+    "focus": [
+     0.65,
+     0.55
+    ],
+    "zoom": 1.25
+   },
+   "shape": [
+    "round",
+    "shout"
+   ],
+   "tone": "day"
+  },
+  {
+   "t": "pop",
+   "l": [
+    87
+   ],
+   "edge": 1,
+   "cam": {
+    "focus": [
+     0.45,
+     0.4
+    ],
+    "zoom": 1.5,
+    "blur": 1.5
+   },
+   "tone": "day"
+  },
+  {
+   "t": "talk",
+   "l": [
+    88,
+    89,
+    90
+   ],
+   "edge": 0,
+   "cam": {
+    "focus": [
+     0.7,
+     0.5
+    ],
+    "zoom": 1.2
+   },
+   "tone": "day"
+  },
+  {
+   "t": "beat",
+   "l": [
+    91
+   ],
+   "edge": -1,
+   "cam": {
+    "focus": [
+     0.35,
+     0.45
+    ],
+    "zoom": 1.4
+   },
+   "tone": "day"
+  },
+  {
+   "t": "talk",
+   "l": [
+    92,
+    93
+   ],
+   "edge": 1,
+   "cam": {
+    "focus": [
+     0.55,
+     0.6
+    ],
+    "zoom": 1.3
+   },
+   "fx": "blush",
+   "tone": "day"
+  },
+  {
+   "t": "pop",
+   "l": [
+    94
+   ],
+   "edge": -1,
+   "cam": {
+    "focus": [
+     0.5,
+     0.35
+    ],
+    "zoom": 1.5,
+    "blur": 1.5
+   },
+   "tone": "day"
+  },
+  {
+   "t": "shout",
+   "l": [
+    95
+   ],
+   "edge": 1,
+   "cam": {
+    "focus": [
+     0.5,
+     0.5
+    ],
+    "zoom": 1.3
+   },
+   "cast": [
+    "笑夢",
+    "瑞希",
+    "咲希"
+   ],
+   "tone": "day"
+  }
+ ]
+}

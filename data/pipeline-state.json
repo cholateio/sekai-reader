@@ -7,7 +7,7 @@
   "2026-11-06": 78.130314,
   "2026-11-07": 15.220718,
   "2026-11-08": 0.085086,
-  "2026-12-05": 1.373922
+  "2026-12-05": 1.871284
  },
  "events": {
   "1": {
@@ -7700,35 +7700,35 @@
    "failures": 0,
    "eps": {
     "event_181_01": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "event_181_02": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "event_181_03": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "event_181_04": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "event_181_05": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "event_181_06": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "event_181_07": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "event_181_08": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     }
    },
@@ -7899,44 +7899,45 @@
   },
   "187": {
    "kind": "new",
-   "assets": "missing",
+   "assets": "done",
    "failures": 0,
    "eps": {
     "event_187_01": {
-     "s": "none",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "event_187_02": {
-     "s": "none",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "event_187_03": {
-     "s": "none",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "event_187_04": {
-     "s": "none",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "event_187_05": {
-     "s": "none",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "event_187_06": {
-     "s": "none",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "event_187_07": {
-     "s": "none",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "event_187_08": {
-     "s": "none",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     }
    },
    "jpCheckedAt": "2026-12-05T00:25:57.645Z",
-   "lastError": "URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1011)>"
+   "assetsAt": "2026-12-05T13:37:06.139Z",
+   "banner": "done"
   },
   "188": {
    "kind": "new",
@@ -7980,20 +7981,20 @@
  },
  "batches": [
   {
-   "id": "msgbatch_014gMnYJbyD88BkJ6yyb1nyr",
+   "id": "msgbatch_01E1r11Jq21NJdM7a5VWyN5S",
    "day": "2026-12-05",
-   "eventId": 181,
+   "eventId": 187,
    "sids": [
-    "event_181_01",
-    "event_181_02",
-    "event_181_03",
-    "event_181_04",
-    "event_181_05",
-    "event_181_06",
-    "event_181_07",
-    "event_181_08"
+    "event_187_01",
+    "event_187_02",
+    "event_187_03",
+    "event_187_04",
+    "event_187_05",
+    "event_187_06",
+    "event_187_07",
+    "event_187_08"
    ],
-   "estUsd": 1.373922,
+   "estUsd": 1.373022,
    "promptVersion": "v4-caps"
   }
  ],
@@ -8391,9 +8392,10 @@
   "msgbatch_01Cson7HL8jpk25WtndLjptP": "2026-11-07",
   "msgbatch_013NJy4b3mKWgMXEZGqJaVN3": "2026-11-07",
   "msgbatch_01N1wCTz7vqkyeq9JWGb6aYi": "2026-11-08",
-  "msgbatch_014gMnYJbyD88BkJ6yyb1nyr": "2026-12-05"
+  "msgbatch_014gMnYJbyD88BkJ6yyb1nyr": "2026-12-05",
+  "msgbatch_01E1r11Jq21NJdM7a5VWyN5S": "2026-12-05"
  },
- "pendingDeploy": false,
+ "pendingDeploy": true,
  "promptVersion": "v4-caps",
  "deployedSite": "63a3aaafe715b3a8a9e995eb32caa309e46ffba77aedcb5b09533ee49e6a7862",
  "chibiSkel": "done",
