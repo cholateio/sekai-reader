@@ -7,7 +7,7 @@
   "2026-11-06": 78.130314,
   "2026-11-07": 15.220718,
   "2026-11-08": 0.085086,
-  "2026-12-05": 2.460402
+  "2026-12-05": 3.225046
  },
  "events": {
   "1": {
@@ -7818,44 +7818,45 @@
   },
   "184": {
    "kind": "new",
-   "assets": "missing",
+   "assets": "done",
    "failures": 0,
    "eps": {
     "event_184_01": {
-     "s": "none",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "event_184_02": {
-     "s": "none",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "event_184_03": {
-     "s": "none",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "event_184_04": {
-     "s": "none",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "event_184_05": {
-     "s": "none",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "event_184_06": {
-     "s": "none",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "event_184_07": {
-     "s": "none",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "event_184_08": {
-     "s": "none",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     }
    },
-   "lastError": "URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1011)>",
-   "jpCheckedAt": "2026-12-04T04:36:10.789Z"
+   "jpCheckedAt": "2026-12-04T04:36:10.789Z",
+   "assetsAt": "2026-12-05T13:49:52.217Z",
+   "banner": "done"
   },
   "185": {
    "kind": "new",
@@ -7863,36 +7864,37 @@
    "failures": 0,
    "eps": {
     "event_185_01": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "event_185_02": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "event_185_03": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "event_185_04": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "event_185_05": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "event_185_06": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "event_185_07": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "event_185_08": {
      "s": "batch",
-     "tries": 1
+     "tries": 2,
+     "err": "invalid board: panel 22: line r=26 out of order; panel 22: line r=27 out of order; panel 23: line r=28 out of order; panel 23: line r=29 out of order; panel 23: line r=30 out of order; panel 24: line r=31 out of order; panel 24: line r=32 out of order; panel 25: line r=33 out of order"
     }
    },
    "jpCheckedAt": "2026-12-03T00:26:00.238Z",
@@ -7983,20 +7985,30 @@
  },
  "batches": [
   {
-   "id": "msgbatch_015paqDG3bGzQzHPpk3QNbBF",
+   "id": "msgbatch_01XfpAF2me6ZVvzxFr2BLtiV",
    "day": "2026-12-05",
    "eventId": 185,
    "sids": [
-    "event_185_01",
-    "event_185_02",
-    "event_185_03",
-    "event_185_04",
-    "event_185_05",
-    "event_185_06",
-    "event_185_07",
     "event_185_08"
    ],
-   "estUsd": 1.378648,
+   "estUsd": 0.176558,
+   "promptVersion": "v4-caps"
+  },
+  {
+   "id": "msgbatch_01Eiym3znkfVBGcqGHkSL4LU",
+   "day": "2026-12-05",
+   "eventId": 184,
+   "sids": [
+    "event_184_01",
+    "event_184_02",
+    "event_184_03",
+    "event_184_04",
+    "event_184_05",
+    "event_184_06",
+    "event_184_07",
+    "event_184_08"
+   ],
+   "estUsd": 1.368156,
    "promptVersion": "v4-caps"
   }
  ],
@@ -8396,9 +8408,11 @@
   "msgbatch_01N1wCTz7vqkyeq9JWGb6aYi": "2026-11-08",
   "msgbatch_014gMnYJbyD88BkJ6yyb1nyr": "2026-12-05",
   "msgbatch_01E1r11Jq21NJdM7a5VWyN5S": "2026-12-05",
-  "msgbatch_015paqDG3bGzQzHPpk3QNbBF": "2026-12-05"
+  "msgbatch_015paqDG3bGzQzHPpk3QNbBF": "2026-12-05",
+  "msgbatch_01XfpAF2me6ZVvzxFr2BLtiV": "2026-12-05",
+  "msgbatch_01Eiym3znkfVBGcqGHkSL4LU": "2026-12-05"
  },
- "pendingDeploy": false,
+ "pendingDeploy": true,
  "promptVersion": "v4-caps",
  "deployedSite": "920d48a6b7f24fdaea509d95e5731d09fef84181807aec0336b4dd133ea70935",
  "chibiSkel": "done",
