@@ -759,6 +759,42 @@ class BannersTest(unittest.TestCase):
         self.assertEqual(last['events'], [{'id': 4, 'status': 'done'}, {'id': 3, 'status': 'done'}])
 
 
+    def test_cli_banner_of_a_running_event_once_a_day(self):
+        # Owner-approved 2026-12-06: a started, unclosed event's banner may be asked before its story, once a UTC day.
+        import calendar
+        import io
+        from contextlib import redirect_stdout
+        now = calendar.timegm((2026, 12, 6, 10, 0, 0))
+        events = [{'id': 188, 'bundle': 'event_b188', 'eps': [], 'date': '2026-11-30', 'closed': '2026-12-10T06:59:59Z'},
+                  {'id': 189, 'bundle': 'event_b189', 'eps': [], 'date': '2026-12-15', 'closed': '2026-12-25T06:59:59Z'},
+                  {'id': 190, 'bundle': 'event_b190', 'eps': [], 'date': '2026-12-01', 'closed': None}]
+        self.assertTrue(fe.is_running(events[0], now))
+        self.assertFalse(fe.is_running(events[1], now))
+        self.assertFalse(fe.is_running(events[0], calendar.timegm((2026, 12, 10, 7, 0, 0))))
+        self.assertTrue(fe.is_running(events[2], now))  # no known close time counts as running, as elsewhere
+        idx = os.path.join(self.out, 'index.json')
+        with open(idx, 'w', encoding='utf-8') as f:
+            json.dump({'events': events, 'chars': []}, f)
+        st = os.path.join(self.out, 'state.json')
+
+        def run(arg, states, at=now):
+            with open(st, 'w', encoding='utf-8') as f:
+                json.dump({'events': states}, f)
+            buf, opener = io.StringIO(), FakeOpener({banner_primary('event_b188'): WEBP})
+            with redirect_stdout(buf):
+                code = fe.main(['--banners', arg, '--index', idx, '--state', st, '--out', self.out], opener=opener, sleep=lambda s: None, log=lambda *a: None, now=at)
+            return code, opener.requests
+        pending = {'assets': 'pending'}
+        # Not started yet; already tried today; already found.
+        self.assertEqual(run('189', {'189': pending}), (1, []))
+        self.assertEqual(run('188', {'188': {'assets': 'pending', 'bannerTriedAt': '2026-12-06'}}), (1, []))
+        self.assertEqual(run('188', {'188': {'assets': 'pending', 'banner': 'done'}}), (1, []))
+        # After the close, only the usual rule (images fetched) lets it through.
+        self.assertEqual(run('188', {'188': pending}, calendar.timegm((2026, 12, 11, 0, 0, 0))), (1, []))
+        code, reqs = run('188', {'188': {'assets': 'pending', 'bannerTriedAt': '2026-12-05'}})
+        self.assertEqual(code, 0)
+        self.assertEqual(len(reqs), 1)
+
     def test_cli_main_story_banners_share_the_cap_and_need_a_fetched_chapter(self):
         import io
         from contextlib import redirect_stdout

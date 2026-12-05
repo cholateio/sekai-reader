@@ -47,11 +47,12 @@ test('首頁分頁：活動與主線是兩個連結，目前的那個標 aria-cu
   expect(main.querySelector('.tabs a[aria-current="page"]')!.getAttribute('href')).toBe('#main');
   expect(main.querySelector('.search')).toBeNull();
   expect(main.querySelector('.chips')).toBeNull();
-  // Readable chapters first; the rest listed after 「尚未提供」, all six linking to their chapter page.
+  // Readable chapters first (not pinned like events); the rest say 「尚未提供」 in their own card.
   const rows = [...main.querySelectorAll('a.ev')];
   expect(rows.map(a => a.getAttribute('href'))[0]).toBe(`#event-${leo.id}`);
   expect(rows.length).toBe(6);
-  expect(main.querySelector('.lib-later')!.textContent).toBe('尚未提供 · 5 段');
+  expect([...main.querySelectorAll('a.ev.na .na-tag')].length).toBe(5);
+  expect(main.querySelector('.lib-later')).toBeNull();
   expect(rows[0].querySelector('.nm')!.textContent).toBe('Leo/need');
   expect(rows[0].querySelector('.meta')!.textContent).toBe('21 話');
   expect(main.textContent).not.toMatch(/#9\d{3}/);

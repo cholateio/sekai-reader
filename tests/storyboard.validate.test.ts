@@ -27,6 +27,20 @@ test('edge 不合法', () => { const b = syntheticBoard(); (b.panels[1] as any).
 test('sfx 以外的字串欄位含中文被拒', () => { const b = syntheticBoard(); (b.panels[0] as any).bg = '背景'; fails(b, 'CJK'); });
 test('未知欄位被拒', () => { const b = syntheticBoard(); (b.panels[1] as any).text = 'hello'; fails(b, 'unknown field'); });
 test('sfx 與 cast 可含中文', () => expect(validateStoryboard(syntheticBoard(), ep).ok).toBe(true));
+test('AI 寫的 sfx 與 cast 有長度上限（會公開顯示）', () => {
+  const b = syntheticBoard(); (b.panels[0] as any).sfx = '噹──噹──噹──'; fails(b, 'sfx');
+  const c = syntheticBoard(); (c.panels[0] as any).cast = ['請到 example.com 看更多內容喔']; fails(c, 'cast');
+  const d = syntheticBoard(); (d.panels[0] as any).cast = Array(13).fill('一歌'); fails(d, 'cast');
+  const ok = syntheticBoard(); (ok.panels[0] as any).sfx = '轟───！！'; (ok.panels[0] as any).cast = ['Live House的觀眾們'];
+  expect(validateStoryboard(ok, ep).ok).toBe(true);
+});
+test('已提交的分鏡全部仍通過驗證的長度上限', async () => {
+  const fs = await import('node:fs');
+  for (const f of fs.readdirSync('storyboards')) for (const p of JSON.parse(fs.readFileSync(`storyboards/${f}`, 'utf8')).panels) {
+    if (typeof p.sfx === 'string') expect([...p.sfx].length, f).toBeLessThanOrEqual(8);
+    if (Array.isArray(p.cast)) expect(p.cast.length <= 12 && p.cast.every((s: string) => [...s].length <= 16), f).toBe(true);
+  }
+});
 test('未知格子類型被拒', () => { const b = syntheticBoard(); (b.panels[1] as any).t = 'dance'; fails(b, 'type'); });
 test('缺 meta 被拒', () => { const b: any = syntheticBoard(); delete b.meta; fails(b, 'meta'); });
 test('非物件輸入被拒', () => { expect(validateStoryboard(null, ep).ok).toBe(false); expect(validateStoryboard('x', ep).ok).toBe(false); });

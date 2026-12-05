@@ -26,22 +26,24 @@ function tabs(current: 'library' | 'main'): HTMLElement {
   return h('nav', { class: 'tabs', 'aria-label': '目錄' }, tab('library', '活動'), tab('main', '主線'));
 }
 
-/** Rows for a list of stories: readable ones first, the rest after a 「尚未提供」 heading as muted rows. */
-function storyRows(rows: EventInfo[], manifest: Manifest, unit: string, meta: (e: EventInfo) => HTMLElement[], num: (e: EventInfo) => string | null): HTMLElement[] {
+/**
+ * Rows for a list of stories. A story with nothing readable yet keeps its banner and says 「尚未提供」 inside its
+ * own card (owner, 2026-12-06). `pinLater` puts those first (the event list: in practice only the running event);
+ * otherwise they follow the readable ones. Each group keeps its order.
+ */
+function storyRows(rows: EventInfo[], manifest: Manifest, meta: (e: EventInfo) => HTMLElement[], num: (e: EventInfo) => string | null, pinLater: boolean): HTMLElement[] {
   const ready = rows.filter(e => isReadable(manifest, e));
   const later = rows.filter(e => !isReadable(manifest, e));
   const row = (e: EventInfo, na: boolean) => h('a', { class: na ? 'ev na' : 'ev', href: `#event-${e.id}`, style: `--tone:${e.color || unitOf(e.unit)[1]}` },
     h('i', { class: 'stripe' }),
-    na ? null : thumb(e, manifest),
+    thumb(e, manifest),
     h('span', { class: 'main' },
       h('span', { class: 'nm' }, e.name),
       h('span', { class: 'meta' }, meta(e))),
+    na ? h('span', { class: 'na-tag' }, '尚未提供') : null,
     h('span', { class: 'num' }, num(e)));
-  return [
-    ...ready.map(e => row(e, false)),
-    later.length ? h('p', { class: 'lib-later' }, `尚未提供 · ${later.length} ${unit}`) : null,
-    ...later.map(e => row(e, true)),
-  ].filter((x): x is HTMLElement => !!x);
+  const r = ready.map(e => row(e, false)), l = later.map(e => row(e, true));
+  return pinLater ? [...l, ...r] : [...r, ...l];
 }
 
 /** The 主線 tab: one row per main-story chapter, in the index's order (five bands, then VIRTUAL SINGER). */
@@ -52,7 +54,7 @@ export function viewMains(manifest: Manifest): HTMLElement[] {
     tabs('main'),
     h('p', { class: 'sub lib-sub' }, `台服主線劇情 · ${MAINS.length} 段 · ${total} 話`),
     h('div', { class: 'list mains' }, MAINS.length
-      ? storyRows(MAINS, manifest, '段', e => [h('span', {}, `${e.eps.length} 話`)], () => null)
+      ? storyRows(MAINS, manifest, e => [h('span', {}, `${e.eps.length} 話`)], () => null, false)
       : [h('p', { class: 'empty' }, '主線劇情尚未提供。')]),
     siteFooter(),
   ];
@@ -83,9 +85,7 @@ export function viewLibrary(manifest: Manifest, initial: LibraryQuery = EMPTY_QU
     const rows = filterEvents(EVENTS, qy);
     count.hidden = !isFiltered(qy);
     count.replaceChildren(`符合 ${rows.length} 期 · `, clearLink());
-    // Events with nothing to read yet go last, under their own heading, as compact muted rows (owner,
-    // 2026-11-15: the first screen used to be five empty boxes); the order inside each group is unchanged.
-    list.replaceChildren(...(rows.length ? storyRows(rows, manifest, '期', eventMeta, e => `#${e.id}`)
+    list.replaceChildren(...(rows.length ? storyRows(rows, manifest, eventMeta, e => `#${e.id}`, true)
       : [h('p', { class: 'empty' }, '找不到符合的活動。', h('br'), clearLink())]));
     // No 「全部」 chip: nothing pressed means all units; tapping the pressed chip again clears it.
     const unitChips = Object.entries(UNITS).filter(([k]) => k !== 'piapro').map(([k, [, c]]) => h('button', {

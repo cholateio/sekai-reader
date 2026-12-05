@@ -14,6 +14,8 @@ export interface EventState {
   partialAt?: string;
   /** Home banner (spec 2026-11-07): done = fetched; missing = 404, never asked again. Unset = not tried yet. */
   banner?: 'done' | 'missing';
+  /** UTC day a running event's banner last got a 404: retried the next day, not recorded missing (2026-12-06). */
+  bannerTriedAt?: string;
   eps: Record<string, EpState>;
 }
 /** adopted = found by reconcile on the Anthropic account; sids stay empty until its results are readable. */
@@ -114,6 +116,11 @@ export function syncIndex(s: PipelineState, index: IndexFile, _now: Date): numbe
 /** Index events newest first (date, then id). */
 const byNewest = (index: IndexFile) =>
   [...index.events].sort((a, b) => (a.date === b.date ? b.id - a.id : a.date < b.date ? 1 : -1));
+
+/** Started (its date is today or earlier, UTC) and not closed: only its home banner may be fetched early (owner-approved 2026-12-06). */
+export function isRunning(e: IndexEvent, now: Date): boolean {
+  return /^\d{4}-\d\d-\d\d$/.test(e.date ?? '') && e.date <= dayOf(now) && !isClosed(e, now);
+}
 
 /** Only build_index.py's exact UTC form counts; anything else (date only, no Z, impossible dates) is still running. */
 export function isClosed(e: IndexEvent, now: Date): boolean {
@@ -249,12 +256,15 @@ export function dueEpisodes(s: PipelineState, index: IndexFile): { eventId: numb
   return out;
 }
 
-/** Banner lane (owner-approved 2026-11-07): at most 4 per run, events whose images are fetched, newest first. */
+/** Banner lane (owner-approved 2026-11-07): at most 4 per run, events whose images are fetched, newest first;
+ *  since 2026-12-06 also a running event, at most one try a UTC day until it is found. */
 export const BANNER_MAX = 4;
-export function bannerLane(s: PipelineState, index: IndexFile): number[] {
+export function bannerLane(s: PipelineState, index: IndexFile, now: Date): number[] {
+  const today = dayOf(now);
   return byNewest(index).filter(e => {
     const st = s.events[String(e.id)];
-    return st && st.assets === 'done' && !st.banner;
+    if (!st || st.banner) return false;
+    return st.assets === 'done' || (isRunning(e, now) && st.bannerTriedAt !== today);
   }).slice(0, BANNER_MAX).map(e => e.id);
 }
 
@@ -277,10 +287,16 @@ export function recordMainBanner(s: PipelineState, name: string, status: 'done' 
   if (status === 'done') s.pendingDeploy = true;
 }
 
-export function recordBanner(s: PipelineState, id: number, status: 'done' | 'missing' | 'error'): void {
+/**
+ * `runningOn`: the UTC day, when the event is still running. Any outcome but done (404 or error) then only marks
+ * the day as tried, so a running event is asked at most once a day and never recorded missing.
+ */
+export function recordBanner(s: PipelineState, id: number, status: 'done' | 'missing' | 'error', runningOn?: string): void {
   const e = s.events[String(id)];
   if (!e) throw new Error(`unknown event ${id}`);
+  if (status !== 'done' && runningOn) { e.bannerTriedAt = runningOn; return; }
   if (status === 'error') return;
+  delete e.bannerTriedAt;
   e.banner = status;
   if (status === 'done') s.pendingDeploy = true;
 }

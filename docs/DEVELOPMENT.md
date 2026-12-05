@@ -19,7 +19,7 @@ npm run dev                          # -> http://localhost:5173
 Cloudflare Worker `sekai-reader-cron`（`worker/`）每小時 :23 呼叫 GitHub 的 workflow_dispatch，啟動 `.github/workflows/pipeline.yml`。大部分時候這一輪沒有工作，更新完活動目錄就結束。有工作時依序：
 
 1. 從 R2 私有 bucket 同步素材下來。
-2. fetch 階段：最多抓一期活動或一段主線（優先序：強制 > 新活動 > 續抓 > 日文／未上架複查 > 補舊活動；沒有活動要抓時才輪到主線章節），再抓活動與主線段落橫幅（合計每小時最多 4 張）、Spine 小人（`CHIBIS=on` 時每小時最多 4 套），把抓到的小人發布進網站，必要時重建已發布的話數 JSON。
+2. fetch 階段：最多抓一期活動或一段主線（優先序：強制 > 新活動 > 續抓 > 日文／未上架複查 > 補舊活動；沒有活動要抓時才輪到主線章節），再抓活動與主線段落橫幅（合計每小時最多 4 張；進行中的活動不等素材，每天試一次）、Spine 小人（`CHIBIS=on` 時每小時最多 4 套），把抓到的小人發布進網站，必要時重建已發布的話數 JSON。
 3. 同步回 R2。
 4. direct 階段：向 Anthropic 收回已完成的分鏡批次、送出新的。
 5. 把狀態、目錄、分鏡提交回 main；網站有變動時 `npm run build` 後 `wrangler pages deploy`。
@@ -84,13 +84,28 @@ Cloudflare Worker `sekai-reader-cron`（`worker/`）每小時 :23 呼叫 GitHub 
 - 只有已在台服結束的活動（目錄裡的 `closed`）才會被抓取和發布；官方二創規範禁止公開進行中活動的完整劇情。抓取腳本、排程和建置關卡三處都會擋。
 - 主線劇情（目錄裡的 `mains`，id 是 9000＋章節 id）不受這條限制，官方規範允許公開主線；產線只在沒有已結束的新活動要抓時才抓主線，一次一個章節（`docs/specs/2026-12-06-unit-story-design.md`）。手動補抓：`gh workflow run pipeline.yml -f event=9005`。
 - 不要手動上傳既有的 `dist/`，也不要開 Cloudflare Pages 的 Git 整合；部署只由產線在建置後立刻執行。`dist/` 含遊戲素材，絕不提交。
-- 對素材鏡像站（storage.pjsk.moe、storage.sekai.best）的請求只能走 `scripts/fetch_episode.py`，一輪一期活動，不要寫迴圈掃描（規則全文在 `AGENTS.md` 的 Constraints）。
+- 對素材鏡像站（storage.pjsk.moe、storage.sekai.best）的請求只能走 `scripts/fetch_episode.py`，一輪一期活動或一段主線，不要寫迴圈掃描（規則全文在 `AGENTS.md` 的 Constraints）。
 - 劇本和活動橫幅先向 storage.pjsk.moe（Moesekai）要，失敗才向 storage.sekai.best 要；背景、角色圖和小人只向 storage.sekai.best 要。2026-12 起 sekai.best 的繁中素材停在 180 期，若哪天 pjsk.moe 也停了，症狀一樣是新活動一直卡在 `jp` 或 `missing`（見 `docs/specs/2026-12-05-tw-mirror-design.md`）。
 - 分鏡只存行號，不能寫進任何台詞文字；驗證不過的分鏡會靜默改用規則分鏡（看主控台警告）。
 - Spine 執行環境要求開發者持有 Spine Editor 授權（owner 於 2026-12 購買 Essential）。`src/art/spine/player.ts` 開頭的授權聲明是 `/*!` 註解，壓縮後仍會留在播放程式的 chunk 裡，不要刪。
 - 話數的身分以 `.asset` 的 `m_Name` 為準，檔內的 `ScenarioId` 可能是錯的（event_173_01 寫成 event_172_01）。
 - 產線用 `GITHUB_TOKEN` 推的提交不會觸發其他 workflow，所以不會連鎖啟動 kit-guard 或另一輪產線。
 - Cloudflare Pages 免費方案：每站 20,000 個檔案、單檔 25 MiB。
+- 安全標頭（CSP 等）不是手寫檔：`npm run build` 依最終的 `index.html` 算出內嵌程式碼的雜湊，寫成 `dist/_headers`（`scripts/security_headers.ts`）。網頁若要連新的外部網站（字型、圖片、API），先在那裡加白名單，否則瀏覽器會擋下，主控台出現 `Content-Security-Policy` 錯誤。
+- main 有 ruleset 禁止強制覆寫（force push）與刪除；GitHub 端強制所有 `uses:` 釘 commit SHA，新增 action 時沒釘 SHA 會讓 workflow 直接失敗。
+
+## 安全與容量
+
+| 項目 | 現況（2026-12-06 實測） | 上限（免費方案） | 怎麼查 |
+|------|------|------|------|
+| Pages 檔案數 | 約 4,500 個，每期活動約 +25 | 20,000 | 線上 `manifest.json` 的各清單數量，加上 `storyboards/` |
+| R2 容量 | 5,693 個物件、530 MB | 10 GB | `npx wrangler r2 bucket info sekai-reader-assets` |
+| R2 讀取（Class B） | 有工作的輪次平均每天約 4 次，每次整包下載，約 70 萬次／月 | 1,000 萬次／月 | 同上；超過時每百萬次 US$0.36 |
+| Pages 舊部署 | 只在網站有變動時部署 | 舊部署保留 30 天，最近 100 個與正式版一定保留；不影響額度，但超過約 100 個時要先刪部署才能刪專案（見上方撤站步驟） | `npx wrangler pages deployment list --project-name sekai-reader` |
+| Worker | 每小時 1 次 | 每天 10 萬次請求 | — |
+| GitHub Actions | 公開 repo | 不計分鐘 | — |
+
+安全設定：Dependabot 漏洞通知、私下回報漏洞、祕密掃描與推送攔截都開著；workflow 預設唯讀權限，金鑰只交給需要的步驟。發現依賴有漏洞時 GitHub 會寄信。
 
 ## 文件地圖
 

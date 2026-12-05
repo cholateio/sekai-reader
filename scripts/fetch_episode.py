@@ -20,7 +20,8 @@ still ahead: the official fan-work guideline bans posting full episodes of an on
 Main-story chapters (`mains` in the index, spec 2026-12-06, owner-approved) are fetched the same way under
 scenario/unitstory/; the guideline allows main stories, so they have no close time to wait for.
 --banners (spec 2026-11-07, owner-approved): the home banner only, at most 4 events, one request per mirror each, 5 s apart,
-and only events the pipeline state (--state) lists with assets done and no banner record. Since 2026-12-06 (owner-approved)
+and only events the pipeline state (--state) lists with assets done and no banner record, or (owner-approved
+2026-12-06) a running event, started and not closed, not tried yet that UTC day. Since 2026-12-06 (owner-approved)
 the same list may name main-story banners (`main_...`, unit_story/{name}/screen_image/banner_unit_story.webp) within the
 same cap of 4: only names the index's `mains` list, of a chapter whose assets are done, with no `mainBanner` record.
 --chibis (spec 2026-11-18, owner-approved): Spine chibis, at most 4 sets (atlas + texture, two requests each)
@@ -129,6 +130,15 @@ def chibi_skel_url():
 
 def chibi_url(name, file):
     return '%s/%s/%s/%s' % (BASE, CHIBI_DIR, name, file)
+
+
+def is_running(event, now):
+    """Started (its `date` is today or earlier, UTC) and not closed. Only its home banner may be fetched before it
+    closes (owner-approved 2026-12-06); its scripts and images still wait for the close."""
+    start = event.get('date')
+    if not isinstance(start, str) or not re.match(r'^\d{4}-\d\d-\d\d$', start):
+        return False
+    return start <= time.strftime('%Y-%m-%d', time.gmtime(now)) and not is_closed(event, now)
 
 
 def is_closed(event, now):
@@ -544,7 +554,7 @@ def main(argv=None, opener=None, sleep=time.sleep, log=print, max_requests=40, n
     args = ap.parse_args(argv)
     now = time.time() if now is None else now
     if args.banners is not None:
-        return _main_banners(args, opener, sleep, log)
+        return _main_banners(args, opener, sleep, log, now)
     if args.chibis is not None:
         return _main_chibis(args, opener, sleep, log)
     if args.event is not None:
@@ -575,7 +585,7 @@ def _main_event(args, opener, sleep, log, max_requests, now):
     return EXIT[r['status']]
 
 
-def _main_banners(args, opener, sleep, log):
+def _main_banners(args, opener, sleep, log, now):
     # The fallback mirror is asked only after the primary fails, so each banner costs at most two requests.
     fetcher = Fetcher(opener or urllib.request.urlopen, max_requests=2 * BANNER_MAX, sleep=sleep, log=log)
     try:
@@ -587,9 +597,12 @@ def _main_banners(args, opener, sleep, log):
         events = [by_id[int(x)] for x in tokens if x.isdigit()]
         full = _load(args.state)
         state = full['events']
+        today = time.strftime('%Y-%m-%d', time.gmtime(now))
         for e in events:
             st = state.get(str(e['id'])) or {}
-            if st.get('assets') != 'done' or st.get('banner'):
+            # A running event's banner: at most one try a day (a 404 then is not final, see bannerTriedAt).
+            early = is_running(e, now) and st.get('bannerTriedAt') != today
+            if st.get('banner') or not (st.get('assets') == 'done' or early):
                 raise ValueError('event %d is not due for a banner' % e['id'])
         # Main-story banners: listed by a chapter in `mains` (no event shares its id), fetched, not yet recorded.
         chapter_of = {g.get('banner'): m for m in index.get('mains') or [] if m['id'] not in by_id for g in m.get('groups') or []}

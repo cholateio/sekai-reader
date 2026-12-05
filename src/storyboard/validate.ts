@@ -3,6 +3,7 @@ import { BUBBLE_SHAPES, PANEL_TYPES, type Storyboard } from './types';
 
 export type ValidationResult = { ok: true; board: Storyboard } | { ok: false; errors: string[] };
 
+const SFX_MAX = 8, CAST_MAX = 12, CAST_NAME_MAX = 16;
 const PANEL_KEYS = new Set(['t', 'l', 'caps', 'cut', 'fx', 'tone', 'big', 'cast', 'sfx', 'wide', 'cam', 'edge', 'bg', 'shape']);
 const ENUMS: Record<string, readonly string[]> = {
   fx: ['blush', 'sparkle'], tone: ['day', 'office', 'serious'], big: ['quote', 'num'],
@@ -85,9 +86,12 @@ export function validateStoryboard(input: unknown, ep: Episode): ValidationResul
       errors.push(`${at}: cut must be a subset of l`);
     for (const [k, allowed] of Object.entries(ENUMS))
       if (p[k] !== undefined && !allowed.includes(p[k] as string)) errors.push(`${at}: invalid ${k}`);
-    if (p.cast !== undefined && !(Array.isArray(p.cast) && p.cast.every(s => typeof s === 'string')))
-      errors.push(`${at}: cast must be strings`);
-    if (p.sfx !== undefined && typeof p.sfx !== 'string') errors.push(`${at}: sfx must be a string`);
+    // sfx and cast are model-written text shown on the public site: cap their length (prompt asks sfx <= 6).
+    if (p.cast !== undefined && !(Array.isArray(p.cast) && p.cast.length <= CAST_MAX
+      && p.cast.every(s => typeof s === 'string' && [...s].length <= CAST_NAME_MAX)))
+      errors.push(`${at}: cast must be at most ${CAST_MAX} strings of at most ${CAST_NAME_MAX} characters`);
+    if (p.sfx !== undefined && !(typeof p.sfx === 'string' && [...p.sfx].length <= SFX_MAX))
+      errors.push(`${at}: sfx must be a string of at most ${SFX_MAX} characters`);
     if (p.bg !== undefined && typeof p.bg !== 'string') errors.push(`${at}: bg must be a string`);
     if (p.wide !== undefined && typeof p.wide !== 'boolean') errors.push(`${at}: wide must be boolean`);
     if (p.edge !== undefined && p.edge !== -1 && p.edge !== 0 && p.edge !== 1) errors.push(`${at}: invalid edge`);

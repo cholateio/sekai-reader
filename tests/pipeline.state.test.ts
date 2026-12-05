@@ -284,9 +284,37 @@ test('橫幅通道：只取已抓完圖、還沒有橫幅紀錄的活動，新�
   for (const id of [180, 179, 178, 177, 176, 175]) s.events[String(id)].assets = 'done';
   s.events['179'].assets = 'pending';
   s.events['178'].banner = 'missing';
-  expect(bannerLane(s, idx)).toEqual([180, 177, 176, 175]);
+  expect(bannerLane(s, idx, NOW)).toEqual([180, 177, 176, 175]);
   s.events['180'].banner = 'done';
-  expect(bannerLane(s, idx)).toEqual([177, 176, 175]);
+  expect(bannerLane(s, idx, NOW)).toEqual([177, 176, 175]);
+});
+
+test('橫幅通道：進行中（已開始、未結束）的活動不必等素材，一天最多試一次；404 不記 missing，結束後照舊規則', () => {
+  const running = { ...ev(188, '2026-11-30'), closed: '2026-12-10T06:59:59Z' };
+  const upcoming = { ...ev(189, '2026-12-15'), closed: '2026-12-25T06:59:59Z' };
+  const idx = index(upcoming, running, ev(187, '2026-11-20'));
+  const s = seedState(idx, [], NOW);
+  s.events['187'].assets = 'done';
+  const t = new Date('2026-12-06T10:00:00Z');
+  // 189 has not started, 187 is closed with images fetched; 188 is running with nothing fetched.
+  expect(bannerLane(s, idx, t)).toEqual([188, 187]);
+  recordBanner(s, 188, 'missing', '2026-12-06');
+  expect(s.events['188'].banner).toBeUndefined();
+  expect(s.events['188'].bannerTriedAt).toBe('2026-12-06');
+  expect(bannerLane(s, idx, t)).toEqual([187]);
+  expect(bannerLane(s, idx, new Date('2026-12-07T00:30:00Z'))).toEqual([188, 187]);
+  recordBanner(s, 188, 'error', '2026-12-07');
+  expect(s.events['188'].bannerTriedAt).toBe('2026-12-07');
+  expect(bannerLane(s, idx, new Date('2026-12-07T05:00:00Z'))).toEqual([187]);
+  recordBanner(s, 188, 'done');
+  expect(s.events['188'].banner).toBe('done');
+  expect(s.events['188'].bannerTriedAt).toBeUndefined();
+  // After the close, a running-time try does not count: the usual rule (images fetched) applies.
+  const late = new Date('2026-12-11T00:00:00Z');
+  s.events['188'] = { ...s.events['188'], banner: undefined, bannerTriedAt: '2026-12-10' };
+  expect(bannerLane(s, idx, late)).toEqual([187]);
+  s.events['188'].assets = 'done';
+  expect(bannerLane(s, idx, late)).toEqual([188, 187]);
 });
 
 test('recordBanner：done 觸發部署，404 記 missing，其他錯誤不記狀態', () => {
@@ -447,7 +475,7 @@ test('主線章節：橫幅通道不處理；和活動同 id 的主線不算主�
   const s = seedState({ ...idx, mains: [] }, [], NOW);
   expect(syncIndex(s, idx, NOW)).toEqual([9005]);
   recordFetch(s, 9005, { status: 'done', sids: [] }, NOW);
-  expect(bannerLane(s, idx)).toEqual([]);
+  expect(bannerLane(s, idx, NOW)).toEqual([]);
 });
 
 test('主線章節不插隊：已結束活動要續抓、到期重查或補抓舊期時，都先處理活動', () => {

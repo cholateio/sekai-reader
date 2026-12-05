@@ -1,8 +1,9 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 import { publishableGate } from './scripts/check_publishable';
+import { securityHeaders } from './scripts/security_headers';
 
 const BOARD_DIR = 'storyboards';
 const BOARD_FILE = /^[a-z0-9_]+\.json$/;
@@ -34,6 +35,18 @@ function storyboards(): Plugin {
 const STATIC_DIR = 'static';
 const STATIC_TYPES: Record<string, string> = { '.svg': 'image/svg+xml', '.png': 'image/png' };
 
+/** Writes Cloudflare Pages `_headers` next to the built index.html, hashing its final inline code for the CSP. */
+function headersFile(): Plugin {
+  return {
+    name: 'sekai-headers',
+    apply: 'build',
+    writeBundle(o) {
+      const dir = o.dir ?? 'dist';
+      writeFileSync(join(dir, '_headers'), securityHeaders(readFileSync(join(dir, 'index.html'), 'utf8')));
+    },
+  };
+}
+
 /**
  * Committed site files (favicon, share preview) served at the site root. publicDir is the git-ignored asset
  * store, so these live in static/ and are copied here instead. og:image needs this fixed absolute path.
@@ -59,7 +72,7 @@ function staticFiles(): Plugin {
 export default defineConfig({
   // Reader runtime only sees assets/public (git-ignored); raw .asset files stay out of dist.
   publicDir: 'assets/public',
-  plugins: [storyboards(), staticFiles(), publishableGate()],
+  plugins: [storyboards(), staticFiles(), publishableGate(), headersFile()],
   test: {
     environment: 'jsdom',
     include: ['tests/**/*.test.ts'],

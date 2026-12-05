@@ -11,7 +11,7 @@ import { parseScenario } from '../../src/scenario/parse';
 import type { RawScenario } from '../../src/scenario/types';
 import { collectBatches, PROMPT_VERSION, reconcile, requeueForPrompt, submitDue, type DirectorDeps } from './director';
 import {
-  authorizeDirect, BANNER_MAX, bannerLane, mainBannerLane, recordMainBanner, chibiDue, chibiLane, dayOf, dueEpisodes, loadState, pickEvent, recordBanner, recordChibi, recordChibiLane, recordChibiSkel, recordFetch, saveState, seedState,
+  authorizeDirect, BANNER_MAX, bannerLane, isRunning, mainBannerLane, recordMainBanner, chibiDue, chibiLane, dayOf, dueEpisodes, loadState, pickEvent, recordBanner, recordChibi, recordChibiLane, recordChibiSkel, recordFetch, saveState, seedState,
   spentToday, syncIndex,
   type FetchStatus, type IndexFile, type PipelineState,
 } from './state';
@@ -100,7 +100,8 @@ export function fetchResultFromChild(code: number, lastLine: string): FetchResul
  * Repo files the site build reads besides assets/ (which the fetch phase already flags for deploy): code, page,
  * static files, storyboards, build config and the event index (its `built` date is shown in the library).
  */
-export const SITE_PATHS = ['index.html', 'src', 'static', 'storyboards', 'data/tc-event-index.json', 'vite.config.ts', 'tsconfig.json', 'package.json', 'package-lock.json'];
+// Every local module vite.config.ts imports belongs here too (tests/pipeline.run.test.ts checks it): they shape dist.
+export const SITE_PATHS = ['index.html', 'src', 'static', 'storyboards', 'data/tc-event-index.json', 'vite.config.ts', 'scripts/security_headers.ts', 'scripts/check_publishable.ts', 'tsconfig.json', 'package.json', 'package-lock.json'];
 
 /** What the episode JSON is made of besides the raw script: parser, shared writer and chibi catalogue. */
 export const EPISODE_PATHS = ['src/scenario', 'scripts/episode_json.ts', 'data/chibi-index.json'];
@@ -154,7 +155,7 @@ export function workReasons(s: PipelineState, index: IndexFile, o: RunOptions, e
   if (o.event !== undefined || (o.direct ?? 0) > 0) why.push('manual inputs');
   const picked = pickEvent(s, index, { backfill: env.backfill, now, forced: o.event });
   if (picked) why.push(`event ${picked.id} (${picked.reason})`);
-  const events = bannerLane(s, index);
+  const events = bannerLane(s, index, now);
   if (events.length || mainBannerLane(s, index, BANNER_MAX - events.length).length) why.push('banners due');
   if (env.chibis && chibiDue(s, chibiNames, dayOf(now))) why.push('chibis due');
   if (s.pendingDeploy) why.push('deploy pending');
@@ -221,7 +222,8 @@ async function fetchPhase(d: RunDeps, o: RunOptions, s: PipelineState, index: In
 async function bannerPhase(d: RunDeps, s: PipelineState, index: IndexFile, sum: RunSummary) {
   const b: NonNullable<RunSummary['banners']> = { requests: 0, done: [], missing: [], built: 0 };
   sum.banners = b;
-  const lane = bannerLane(s, index);
+  const now = d.now();
+  const lane = bannerLane(s, index, now);
   // Main-story banners take the slots the events leave, so a run still asks for at most BANNER_MAX banners.
   const mains = mainBannerLane(s, index, BANNER_MAX - lane.length);
   if (lane.length || mains.length) {
@@ -231,10 +233,20 @@ async function bannerPhase(d: RunDeps, s: PipelineState, index: IndexFile, sum: 
     const r = await d.fetchBanners(lane, mains);
     b.requests = r.requests;
     d.log(`banners: ${r.status}, ${r.requests} requests`);
-    if (r.status === 'error') d.log(`banners error: ${r.error ?? ''}`);
-    else for (const e of r.events) {
+    // The child decides "today" by its own clock after this run picked the lane: record the day as read after it
+    // returns (the later one if midnight passed), so a try made just after 00:00 UTC counts for that day.
+    const triedOn = dayOf(d.now());
+    const runningOn = (id: number) => {
+      const ev = index.events.find(x => x.id === id);
+      return ev && isRunning(ev, now) ? triedOn : undefined;
+    };
+    if (r.status === 'error') {
+      d.log(`banners error: ${r.error ?? ''}`);
+      // Requests may have gone out: a running event still counts as tried today.
+      for (const id of lane) if (runningOn(id)) recordBanner(s, id, 'error', runningOn(id));
+    } else for (const e of r.events) {
       if (!lane.includes(e.id)) continue;
-      recordBanner(s, e.id, e.status);
+      recordBanner(s, e.id, e.status, runningOn(e.id));
       if (e.status === 'done') b.done.push(e.id);
       else if (e.status === 'missing') b.missing.push(e.id);
     }
@@ -255,6 +267,8 @@ async function bannerPhase(d: RunDeps, s: PipelineState, index: IndexFile, sum: 
     const ev = index.events.find(e => e.bundle === bundle);
     const st = ev && s.events[String(ev.id)];
     if (st?.banner === 'done') delete st.banner;
+    // A running event refetches the next day, not every hour.
+    if (st && ev && isRunning(ev, now)) st.bannerTriedAt = dayOf(d.now());
     if (s.mainBanner?.[bundle] === 'done') delete s.mainBanner[bundle];
     d.log(`banner ${bundle} could not be decoded; refetching`);
   }

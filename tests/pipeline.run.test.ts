@@ -4,7 +4,7 @@ import path from 'node:path';
 import { expect, test } from 'vitest';
 import { PROMPT_VERSION } from '../scripts/pipeline/director';
 import {
-  chibisResultFromChild, committedFile, fetchResultFromChild, parseChibiNames, rebuildResultFromChild, runOnce, siteFingerprint, spawnBanners, spawnChibis, spawnFetch,
+  chibisResultFromChild, committedFile, fetchResultFromChild, parseChibiNames, rebuildResultFromChild, runOnce, SITE_PATHS, siteFingerprint, spawnBanners, spawnChibis, spawnFetch,
   type BannersResult, type ChibisResult, type FetchResult, type RebuildResult, type RunDeps,
 } from '../scripts/pipeline/run';
 import { loadState, type IndexEvent, type IndexFile, type PipelineState } from '../scripts/pipeline/state';
@@ -505,6 +505,13 @@ test('plan：從沒記過指紋的狀態（本次改版後第一跑）會部署�
   expect((await runOnce(t.deps, { phase: 'plan' })).work).toEqual(['deploy pending']);
 });
 
+test('SITE_PATHS 涵蓋 vite.config.ts 直接 import 的每個本地檔（改 CSP 產生器也會重新部署）', () => {
+  const cfg = fs.readFileSync('vite.config.ts', 'utf8');
+  const local = [...cfg.matchAll(/from '\.\/([^']+)'/g)].map(m => `${m[1]}.ts`);
+  expect(local).toContain('scripts/security_headers.ts');
+  for (const f of local) expect(SITE_PATHS.some(p => f === p || f.startsWith(`${p}/`)), f).toBe(true);
+});
+
 test('siteFingerprint：檔案內容、新增檔與路徑都會改變指紋，清單外的檔案不會', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'site-'));
   fs.mkdirSync(path.join(dir, 'src', 'app'), { recursive: true });
@@ -529,17 +536,68 @@ test('siteFingerprint：檔案內容、新增檔與路徑都會改變指紋，�
   expect(siteFingerprint(dir)).not.toBe(f1);
 });
 
-test('plan：進行中的新活動會寫進狀態，但不算有事做（活動結束後才抓）', async () => {
+test('plan：進行中的新活動會寫進狀態，只有它的橫幅算有事做；劇本等活動結束才抓', async () => {
   const t = await idleSetup();
   const idx = JSON.parse(fs.readFileSync(t.deps.indexPath, 'utf8')) as IndexFile;
   idx.events.unshift({ ...ev(174, '2026-11-01'), closed: '2026-11-09T06:59:00Z' });
   fs.writeFileSync(t.deps.indexPath, JSON.stringify(idx));
   const r = await runOnce(t.deps, { phase: 'plan' });
   expect(t.state().events['174']).toMatchObject({ kind: 'new', assets: 'pending' });
-  expect(r.work).toEqual([]);
+  expect(r.work).toEqual(['banners due']);
   const f = await runOnce(t.deps, { phase: 'fetch' });
   expect(f.picked).toBeUndefined();
   expect(t.fetched).toEqual([]);
+  expect(t.bannerCalls).toEqual([[174]]);
+  expect(t.state().events['174']).toMatchObject({ assets: 'pending', banner: 'done' });
+  // Found: deployed once, then nothing more to ask until the event closes.
+  expect((await runOnce(t.deps, { phase: 'plan' })).work).toEqual(['deploy pending']);
+});
+
+test('進行中活動的橫幅：連線錯誤、整輪錯誤、轉檔失敗都只算今天試過，同一天不再問', async () => {
+  const running = (t: Awaited<ReturnType<typeof idleSetup>>) => {
+    const idx = JSON.parse(fs.readFileSync(t.deps.indexPath, 'utf8')) as IndexFile;
+    idx.events.unshift({ ...ev(174, '2026-11-01'), bundle: 'event_b174', closed: '2026-11-09T06:59:00Z' });
+    fs.writeFileSync(t.deps.indexPath, JSON.stringify(idx));
+  };
+  const today = NOW.toISOString().slice(0, 10);
+  for (const o of [
+    { banners: (ids: number[]) => ({ status: 'done' as const, requests: 2, events: ids.map(id => ({ id, status: 'error' as const })) }) },
+    { banners: () => ({ status: 'error' as const, requests: 1, events: [], error: 'boom' }) },
+    { bannersBuilt: () => ({ ok: false, built: 0, changed: false, failed: ['event_b174'] }) },
+  ]) {
+    const t = await idleSetup(o);
+    running(t);
+    await runOnce(t.deps, { phase: 'fetch' });
+    expect(t.state().events['174'].banner).toBeUndefined();
+    expect(t.state().events['174'].bannerTriedAt).toBe(today);
+    expect((await runOnce(t.deps, { phase: 'plan' })).work).not.toContain('banners due');
+  }
+});
+
+test('進行中活動的橫幅：請求跨過 UTC 午夜時，記的是子程序那一天，當天不再問', async () => {
+  let t!: Awaited<ReturnType<typeof idleSetup>>;
+  t = await idleSetup({ banners: ids => { t.setNow(new Date('2026-11-05T00:00:30Z')); return { status: 'done', requests: 2, events: ids.map(id => ({ id, status: 'missing' as const })) }; } });
+  const idx = JSON.parse(fs.readFileSync(t.deps.indexPath, 'utf8')) as IndexFile;
+  idx.events.unshift({ ...ev(174, '2026-11-01'), closed: '2026-11-09T06:59:00Z' });
+  fs.writeFileSync(t.deps.indexPath, JSON.stringify(idx));
+  t.setNow(new Date('2026-11-04T23:59:50Z'));
+  await runOnce(t.deps, { phase: 'fetch' });
+  expect(t.state().events['174'].bannerTriedAt).toBe('2026-11-05');
+  t.setNow(new Date('2026-11-05T01:00:00Z'));
+  expect((await runOnce(t.deps, { phase: 'plan' })).work).not.toContain('banners due');
+});
+
+test('進行中活動的橫幅 404：當天不再問，隔天再試；不記 missing', async () => {
+  const t = await idleSetup({ banners: ids => ({ status: 'done', requests: 2 * ids.length, events: ids.map(id => ({ id, status: 'missing' as const })) }) });
+  const idx = JSON.parse(fs.readFileSync(t.deps.indexPath, 'utf8')) as IndexFile;
+  idx.events.unshift({ ...ev(174, '2026-11-01'), closed: '2026-11-09T06:59:00Z' });
+  fs.writeFileSync(t.deps.indexPath, JSON.stringify(idx));
+  await runOnce(t.deps, { phase: 'fetch' });
+  expect(t.state().events['174'].banner).toBeUndefined();
+  expect(t.state().events['174'].bannerTriedAt).toBe(NOW.toISOString().slice(0, 10));
+  expect((await runOnce(t.deps, { phase: 'plan' })).work).toEqual([]);
+  t.setNow(new Date(NOW.getTime() + 86400e3));
+  expect((await runOnce(t.deps, { phase: 'plan' })).work).toEqual(['banners due']);
 });
 
 // Chibi lane (spec 2026-11-18): raw files only, behind CHIBIS=on.
