@@ -58,10 +58,10 @@ Cloudflare Worker `sekai-reader-cron`（`worker/`）每小時 :23 呼叫 GitHub 
 | `npm run dev` | 本機開發（Vite 的 public 目錄是 `assets/public/`）。manifest 列了小人時會播動態小人；只在開發伺服器上，網址 `#` 前加 `?upper=0.75&headroom=0.03` 可調小人取景 |
 | `npm run build` | 型別檢查加正式建置到 `dist/`。每次建置先跑發布關卡 `scripts/check_publishable.ts`：`assets/public` 有預期外的路徑、或有還沒結束的活動話數，建置就失敗 |
 | `npm test` | Vitest（jsdom）加 Python unittest。需要真實素材的測試（`tests/real/`）在沒有素材時自動略過 |
-| `npm run check:layout` | 建置後用無頭 Chromium 以 390×844 檢查版面（寬度、格子數、破圖、不得出現 `sekai.best`），截圖在 `scratch/` |
+| `npm run check:layout` | 建置後用無頭 Chromium 以 390×844 檢查版面（寬度、格子數、破圖、不得出現 `sekai.best` 或 `pjsk.moe`），截圖在 `scratch/` |
 | `npm run build:episode <sid>` | `.asset` → 話數 JSON、背景轉 WebP、重寫 manifest |
 | `npx tsx scripts/publish_chibis.ts` | 把 `assets/raw/chibi/` 的小人複製到 `assets/public/chibi/` 並重寫 manifest；不發任何請求 |
-| `npm run pipeline -- <plan\|fetch\|direct\|mark-deployed>` | 本機跑產線的單一階段。`fetch --event N` 會連 storage.sekai.best，`direct` 要 `ANTHROPIC_API_KEY` 且會花錢；兩者都不帶時是離線演練 |
+| `npm run pipeline -- <plan\|fetch\|direct\|mark-deployed>` | 本機跑產線的單一階段。`fetch --event N` 會連素材鏡像站，`direct` 要 `ANTHROPIC_API_KEY` 且會花錢；兩者都不帶時是離線演練 |
 | `python3 scripts/fetch_episode.py --event <id>` | 抓一期活動的素材（最多 40 個請求、間隔 5 秒）。平常由產線執行，只有素材遺失時才手動跑 |
 
 ## 產線的環境變數
@@ -83,7 +83,8 @@ Cloudflare Worker `sekai-reader-cron`（`worker/`）每小時 :23 呼叫 GitHub 
 
 - 只有已在台服結束的活動（目錄裡的 `closed`）才會被抓取和發布；官方二創規範禁止公開進行中活動的完整劇情。抓取腳本、排程和建置關卡三處都會擋。
 - 不要手動上傳既有的 `dist/`，也不要開 Cloudflare Pages 的 Git 整合；部署只由產線在建置後立刻執行。`dist/` 含遊戲素材，絕不提交。
-- 對 storage.sekai.best 的請求只能走 `scripts/fetch_episode.py`，一輪一期活動，不要寫迴圈掃描（規則全文在 `AGENTS.md` 的 Constraints）。
+- 對素材鏡像站（storage.pjsk.moe、storage.sekai.best）的請求只能走 `scripts/fetch_episode.py`，一輪一期活動，不要寫迴圈掃描（規則全文在 `AGENTS.md` 的 Constraints）。
+- 劇本和活動橫幅先向 storage.pjsk.moe（Moesekai）要，失敗才向 storage.sekai.best 要；背景、角色圖和小人只向 storage.sekai.best 要。2026-12 起 sekai.best 的繁中素材停在 180 期，若哪天 pjsk.moe 也停了，症狀一樣是新活動一直卡在 `jp` 或 `missing`（見 `docs/specs/2026-12-05-tw-mirror-design.md`）。
 - 分鏡只存行號，不能寫進任何台詞文字；驗證不過的分鏡會靜默改用規則分鏡（看主控台警告）。
 - Spine 執行環境要求開發者持有 Spine Editor 授權（owner 於 2026-12 購買 Essential）。`src/art/spine/player.ts` 開頭的授權聲明是 `/*!` 註解，壓縮後仍會留在播放程式的 chunk 裡，不要刪。
 - 話數的身分以 `.asset` 的 `m_Name` 為準，檔內的 `ScenarioId` 可能是錯的（event_173_01 寫成 event_172_01）。

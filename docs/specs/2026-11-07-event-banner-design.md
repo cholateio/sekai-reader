@@ -10,13 +10,14 @@
 
 - Sekai-World 台服素材的首頁橫幅：`storage.sekai.best/sekai-tc-assets/home/banner/{bundle}/{bundle}.webp`，`bundle` 是索引裡的 `bundle`（例：`event_colors_2025`）。路徑出自 sekai-viewer 原始碼 `EventDetail.tsx`，以 `tw` 區域對應 `sekai-tc-assets`。
 - 只抓這一張，不抓 logo 或活動背景。
+- 2026-12-05 起先向 Moesekai 的 `storage.pjsk.moe/sekai-tw-assets/` 要，失敗才向上面的 sekai.best 要；兩邊都 404 才記 `missing`（見 `2026-12-05-tw-mirror-design.md`）。
 
 ## 抓取（橫幅通道）
 
 - 每小時一輪的 fetch 階段結束後，另跑一次「橫幅通道」：`fetch_episode.py --banners ID,...`。
-- 名單只取自已提交的索引與流水線狀態：`assets` 為 `done` 且還沒有橫幅紀錄的活動，新到舊，**每輪至多 4 期**，一期一個請求，請求間隔至少 5 秒；若前面的佇列或劇本通道已發過請求，先等 5 秒。
+- 名單只取自已提交的索引與流水線狀態：`assets` 為 `done` 且還沒有橫幅紀錄的活動，新到舊，**每輪至多 4 期**，一期一個請求（2026-12-05 起主鏡像失敗時再向備援要一次，一期至多兩個、一輪至多八個），請求間隔至少 5 秒；若前面的佇列或劇本通道已發過請求，先等 5 秒。
 - 一般抓圖流程（`--event`）不變：活動抓完圖的下一輪，就由橫幅通道補上它的橫幅。
-- 回應不是 WebP（檔頭不是 `RIFF....WEBP`）視為錯誤，不留檔；404 記為 `missing`，之後不再要；網路等其他錯誤不記狀態，下一輪再試。
+- 回應不是 WebP（檔頭不是 `RIFF....WEBP`）視為錯誤，不留檔；兩個鏡像都回 404 才記為 `missing`，之後不再要；只要有一邊是網路錯誤或內容不對，就不記狀態，下一輪再試。
 - 狀態記在 `pipeline-state.json` 各活動的 `banner: 'done' | 'missing'`。`fetch_episode.py --banners` 自己讀狀態檔核對，只接受 `assets` 為 `done` 且沒有橫幅紀錄的活動，所以流水線呼叫前先把本輪狀態寫回檔案。
 - 轉檔時解不開的檔案（即使檔頭像 WebP）連同半成品一起刪除，並清掉該期的 `done` 紀錄，下一輪重抓。
 - 有新轉好的橫幅，或 `manifest.json` 內容有變（例如上一輪中途中斷），就觸發部署；manifest 以暫存檔改名的方式寫入。

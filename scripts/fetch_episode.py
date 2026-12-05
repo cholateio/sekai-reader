@@ -4,16 +4,20 @@
 Usage: python3 scripts/fetch_episode.py --event <id> | --banners <ids> | --chibis <names> | <sid>
        [--index data/tc-event-index.json] [--out assets/raw]
 
+Mirrors (spec 2026-12-05, owner-approved): TC scripts and banners come from storage.pjsk.moe first and from
+storage.sekai.best only when that fails (404, error, Japanese or invalid); backgrounds, character images and chibis
+come from storage.sekai.best only. Every request, fallback included, counts toward the budget and keeps the gap.
+
 Constraints (spec 2026-11-04): one event per run, at most 40 requests, >= 5 s between requests, no Referer
 header, User-Agent names this project, existing files are never re-fetched. Started only by the hourly
 pipeline or by a person; never loop this over many events.
 --event prints a JSON result as its last line; exit codes: done 0, jp 3, partial 4, missing 5, error 1.
-missing = a script is not on the mirror yet (HTTP 404); the pipeline rechecks it (daily the first week after the event closes, then weekly).
+missing = a script is on neither mirror yet (HTTP 404); the pipeline rechecks it (daily the first week after the event closes, then weekly).
 A Japanese first episode (kana ratio > 0.05) reports jp and keeps no script.
 A background the mirror lacks (404) is recorded as bg/<id>.missing and the episode is still built.
 --event and SID refuse, before any request, an event whose TC close time (`closed` in the index) is missing or
 still ahead: the official fan-work guideline bans posting full episodes of an ongoing event (AGENTS.md).
---banners (spec 2026-11-07, owner-approved): the home banner only, at most 4 events, one request each, 5 s apart,
+--banners (spec 2026-11-07, owner-approved): the home banner only, at most 4 events, one request per mirror each, 5 s apart,
 and only events the pipeline state (--state) lists with assets done and no banner record.
 --chibis (spec 2026-11-18, owner-approved): Spine chibis, at most 4 sets (atlas + texture, two requests each)
 plus the shared skeleton once, 5 s apart, and only names the committed chibi catalogue (--chibi-index) lists
@@ -21,6 +25,7 @@ and the pipeline state has no record of.
 """
 import argparse
 import calendar
+import http.client
 import json
 import os
 import re
@@ -30,6 +35,8 @@ import urllib.error
 import urllib.request
 
 BASE = 'https://storage.sekai.best'
+# Moesekai's TW mirror; it keeps the parsed scenario as .json (no m_Name) under sekai-tw-assets.
+MOE = 'https://storage.pjsk.moe'
 USER_AGENT = 'sekai-reader'
 SID_RE = re.compile(r'^[a-z0-9_]+$')
 EFFECT_CHANGE_BACKGROUND = 7
@@ -67,8 +74,10 @@ class Fetcher:
         return True
 
 
-def scenario_url(bundle, sid):
-    return '%s/sekai-tc-assets/event_story/%s/scenario/%s.asset' % (BASE, bundle, sid)
+def scenario_urls(bundle, sid):
+    """Primary first: sekai.best's TC assets stopped updating after event 180 (owner, 2026-12-05)."""
+    path = 'event_story/%s/scenario/%s' % (bundle, sid)
+    return ['%s/sekai-tw-assets/%s.json' % (MOE, path), '%s/sekai-tc-assets/%s.asset' % (BASE, path)]
 
 
 def background_url(bg):
@@ -79,8 +88,13 @@ def sd_url(char_id):
     return '%s/sekai-jp-assets/bonds_honor/character/chr_sd_%02d_01.webp' % (BASE, char_id)
 
 
-def banner_url(bundle):
-    return '%s/sekai-tc-assets/home/banner/%s/%s.webp' % (BASE, bundle, bundle)
+def banner_urls(bundle):
+    path = 'home/banner/%s/%s.webp' % (bundle, bundle)
+    return ['%s/sekai-tw-assets/%s' % (MOE, path), '%s/sekai-tc-assets/%s' % (BASE, path)]
+
+
+# Whatever a mirror request can raise that should send the fetch on to the next mirror.
+MIRROR_ERRORS = (OSError, http.client.HTTPException)
 
 
 CHIBI_DIR = 'sekai-jp-assets/area_sd/v2_sd_main'
@@ -224,6 +238,13 @@ def _valid_script(asset):
         return False
     if not all(_valid_talk(t) for t in talk) or not all(isinstance(x, dict) for x in snippets):
         return False
+    # Background fields: backgrounds() here and parse.ts (StringVal.trim() on every effect) read them.
+    if not isinstance(asset.get('FirstBackground'), (str, type(None))):
+        return False
+    effects = asset.get('SpecialEffectData')
+    if effects is not None and not (isinstance(effects, list) and all(
+            isinstance(e, dict) and isinstance(e.get('StringVal'), (str, type(None))) for e in effects)):
+        return False
     for x in snippets:
         i, action = x.get('ReferenceIndex'), x.get('Action')
         if not (_is_int(i) and _is_int(action)):
@@ -232,30 +253,64 @@ def _valid_script(asset):
                for x in snippets)
 
 
-def _checked_script(fetcher, url, out, sid):
-    """Fetch (or reuse) one script and promote it only if it parses and is not Japanese.
+def _stamp_name(path, asset, sid):
+    """parse.ts takes m_Name as the episode's identity (ScenarioId is stale in some files); the .json mirror omits it."""
+    if 'm_Name' in asset:
+        return
+    asset['m_Name'] = sid
+    with open(path, 'w', encoding='utf-8') as f:
+        json.dump(asset, f, ensure_ascii=False)
 
-    Returns 'ok', 'missing' (404), 'partial' (budget), 'jp' or 'invalid'; nothing rejected stays on disk.
-    """
-    final = os.path.join(out, sid + '.asset')
-    path = final
-    if not os.path.exists(final):
-        # Staged in .tmp so a rejected script never sits at its final path (or reaches R2).
-        path = os.path.join(out, '.tmp', sid + '.asset')
-        if not _get_script(fetcher, url, path):
-            return 'missing'
-        if fetcher.exhausted:
-            return 'partial'
+
+def _classify(path, sid):
+    """'ok', 'jp' or 'invalid'; a rejected file is removed, an accepted one gets its m_Name."""
     try:
         asset = _load(path)
         verdict = 'invalid' if not _valid_script(asset) else 'jp' if kana_ratio(asset) > JP_KANA_RATIO else 'ok'
+        if verdict == 'ok':
+            _stamp_name(path, asset, sid)
     except Exception:  # noqa: BLE001 - anything unclassifiable is treated as an invalid script
         verdict = 'invalid'
     if verdict != 'ok':
         os.remove(path)
-    elif path != final:
-        os.replace(path, final)
     return verdict
+
+
+# When no mirror has a usable script, the most benign answer wins: jp and missing are rechecked later.
+SCRIPT_VERDICT_RANK = ('jp', 'missing', 'invalid')
+
+
+def _checked_script(fetcher, urls, out, sid):
+    """Fetch (or reuse) one script from the first mirror that has a usable one; promote it only if it parses and
+    is not Japanese.
+
+    Returns 'ok', 'missing' (404), 'partial' (budget), 'jp' or 'invalid'; nothing rejected stays on disk.
+    Raises the last mirror's error only when every mirror failed with an error.
+    """
+    final = os.path.join(out, sid + '.asset')
+    if os.path.exists(final):
+        return _classify(final, sid)
+    # Staged in .tmp so a rejected script never sits at its final path (or reaches R2).
+    path = os.path.join(out, '.tmp', sid + '.asset')
+    verdicts, error = [], None
+    for url in urls:
+        try:
+            found = _get_script(fetcher, url, path)
+        except MIRROR_ERRORS as e:
+            fetcher.log('mirror error', url, '%s: %s' % (type(e).__name__, e))
+            error = e
+            continue
+        if fetcher.exhausted:
+            return 'partial'
+        v = _classify(path, sid) if found else 'missing'
+        if v == 'ok':
+            os.replace(path, final)
+            return 'ok'
+        fetcher.log('mirror', v, url)
+        verdicts.append(v)
+    if not verdicts:
+        raise error
+    return min(verdicts, key=SCRIPT_VERDICT_RANK.index)
 
 
 def _purge(out, sids):
@@ -275,7 +330,7 @@ def run_event(event, index, out, fetcher):
     existed = {sid for sid in sids if os.path.exists(os.path.join(out, sid + '.asset'))}
     done = []
     for sid in sids:
-        v = _checked_script(fetcher, scenario_url(event['bundle'], sid), out, sid)
+        v = _checked_script(fetcher, scenario_urls(event['bundle'], sid), out, sid)
         if v in ('jp', 'invalid'):
             removed = sorted(set(_purge(out, sids)) | ({sid + '.asset'} if sid in existed else set()))
             r = result('jp' if v == 'jp' else 'error', [])
@@ -301,16 +356,12 @@ def _is_webp(path):
     return head[:4] == b'RIFF' and head[8:12] == b'WEBP'
 
 
-def _banner_of(event, out, fetcher):
-    bundle = event['bundle']
-    if not SID_RE.match(bundle):
-        raise ValueError('invalid bundle: %r' % bundle)
-    dest = os.path.join(out, 'banner', bundle + '.webp')
+def _banner_from(url, dest, fetcher):
     try:
-        fetcher.get(banner_url(bundle), dest)
+        fetcher.get(url, dest)
     except urllib.error.HTTPError as e:
         return 'missing' if e.code == 404 else 'error'
-    except OSError:
+    except MIRROR_ERRORS:
         return 'error'
     if not os.path.exists(dest):
         return 'error'
@@ -320,8 +371,22 @@ def _banner_of(event, out, fetcher):
     return 'done'
 
 
+def _banner_of(event, out, fetcher):
+    """done from the first mirror that has it; missing only when every mirror answered 404."""
+    bundle = event['bundle']
+    if not SID_RE.match(bundle):
+        raise ValueError('invalid bundle: %r' % bundle)
+    dest = os.path.join(out, 'banner', bundle + '.webp')
+    statuses = []
+    for url in banner_urls(bundle):
+        statuses.append(_banner_from(url, dest, fetcher))
+        if statuses[-1] == 'done':
+            return 'done'
+    return 'missing' if all(st == 'missing' for st in statuses) else 'error'
+
+
 def run_banners(events, out, fetcher):
-    """Home banners of a few events, one request each; a 404 is reported as missing, not as a failure."""
+    """Home banners of a few events, one request per mirror each; a 404 from every mirror is reported as missing."""
     if len(events) > BANNER_MAX:
         raise ValueError('at most %d banners per run' % BANNER_MAX)
     start = fetcher.count
@@ -405,11 +470,12 @@ def run_chibis(names, out, fetcher, skel=True):
 def run(sid, index, out, fetcher):
     if not SID_RE.match(sid):
         raise ValueError('invalid sid: %r' % sid)
-    asset_path = os.path.join(out, sid + '.asset')
-    fetcher.get(scenario_url(find_bundle(index, sid), sid), asset_path)
-    if fetcher.exhausted:
-        return
-    _episode_assets(_load(asset_path), index, out, fetcher)
+    v = _checked_script(fetcher, scenario_urls(find_bundle(index, sid), sid), out, sid)
+    if v != 'ok':
+        return v
+    if not _episode_assets(_load(os.path.join(out, sid + '.asset')), index, out, fetcher):
+        return 'partial'
+    return 'done'
 
 
 def main(argv=None, opener=None, sleep=time.sleep, log=print, max_requests=40, now=None):
@@ -419,7 +485,7 @@ def main(argv=None, opener=None, sleep=time.sleep, log=print, max_requests=40, n
     target.add_argument('sid', nargs='?', metavar='SID', help='fetch one episode (e.g. event_173_02)')
     target.add_argument('--event', type=int, metavar='ID', help='fetch one whole event; prints a JSON result line')
     target.add_argument('--banners', metavar='ID,ID,...',
-                        help='home banners of these events (at most %d), one request each, 5 s apart' % BANNER_MAX)
+                        help='home banners of these events (at most %d), one request per mirror each, 5 s apart' % BANNER_MAX)
     target.add_argument('--chibis', metavar='NAME,NAME,...',
                         help='Spine chibis (at most %d sets, two requests each) plus the shared skeleton once' % CHIBI_MAX)
     ap.add_argument('--index', default='data/tc-event-index.json')
@@ -440,9 +506,9 @@ def main(argv=None, opener=None, sleep=time.sleep, log=print, max_requests=40, n
         print('event %d has not closed on the TC server yet; not fetching %s' % (event['id'], args.sid))
         return 1
     fetcher = Fetcher(opener or urllib.request.urlopen, max_requests=max_requests, sleep=sleep, log=log)
-    run(args.sid, index, args.out, fetcher)
-    print('requests made:', fetcher.count)
-    return EXIT['partial'] if fetcher.exhausted else 0
+    status = run(args.sid, index, args.out, fetcher)
+    print('%s, requests made: %d' % (status, fetcher.count))
+    return EXIT.get(status, EXIT['error'])
 
 
 def _main_event(args, opener, sleep, log, max_requests, now):
@@ -461,7 +527,8 @@ def _main_event(args, opener, sleep, log, max_requests, now):
 
 
 def _main_banners(args, opener, sleep, log):
-    fetcher = Fetcher(opener or urllib.request.urlopen, max_requests=BANNER_MAX, sleep=sleep, log=log)
+    # The fallback mirror is asked only after the primary fails, so each banner costs at most two requests.
+    fetcher = Fetcher(opener or urllib.request.urlopen, max_requests=2 * BANNER_MAX, sleep=sleep, log=log)
     try:
         if not re.match(r'^\d{1,5}(,\d{1,5})*$', args.banners):
             raise ValueError('bad id list')

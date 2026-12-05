@@ -21,9 +21,10 @@ const SCROLL_Y = Object.getOwnPropertyDescriptor(window, 'scrollY')!;
 const setScrollY = (v: number) => Object.defineProperty(window, 'scrollY', { configurable: true, value: v });
 afterEach(() => { vi.unstubAllGlobals(); Object.defineProperty(window, 'scrollY', SCROLL_Y); });
 
-test('頁面不含 sekai.best', () => {
+test('頁面不含 sekai.best 與 pjsk.moe', () => {
   mount(viewReader(ep, syntheticBoard(), ctx()));
   expect(document.documentElement.outerHTML).not.toContain('sekai.best');
+  expect(document.documentElement.outerHTML).not.toContain('pjsk.moe');
 });
 test('背景沒有縮圖的格子退回網點，有縮圖的帶背景層', () => {
   const root = mount(viewReader(ep, syntheticBoard(), ctx(['bg_test_a'])));
@@ -83,6 +84,7 @@ describe('路由', () => {
     expect(app.querySelectorAll('a.ep').length).toBe(1);
     expect(app.textContent).toContain('尚未提供');
     expect(app.innerHTML).not.toContain('sekai.best');
+    expect(app.innerHTML).not.toContain('pjsk.moe');
   });
   test('活動列表', async () => {
     stubFetch();
@@ -438,4 +440,5 @@ test('index.html 的分享預覽指向 static/ 裡真的存在的圖', () => {
     expect(existsSync(`static/${f}`)).toBe(true);
   }
   expect(html).not.toContain('sekai.best');
+  expect(html).not.toContain('pjsk.moe');
 });

@@ -64,7 +64,7 @@ async function main(): Promise<number> {
       bgl: document.querySelectorAll('.comic .bgl').length,
       sd: document.querySelectorAll('.comic img.sd').length,
       brokenImg: [...document.querySelectorAll('img')].filter(i => i.complete && i.naturalWidth === 0).length,
-      sekai: document.body.textContent!.includes('sekai.best') || document.documentElement.outerHTML.includes('sekai.best'),
+      sekai: ['sekai.best', 'pjsk.moe'].some(u => document.body.textContent!.includes(u) || document.documentElement.outerHTML.includes(u)),
       paper: document.body.classList.contains('paper'),
       // Visible overflow only: content clipped by an ancestor with overflow != visible cannot cause scrolling.
       wideEls: [...document.querySelectorAll('body *')].filter(e => {
@@ -82,7 +82,7 @@ async function main(): Promise<number> {
     check(m.lines === 49, `lines ${m.lines}`);
     check(m.bgl > 0, `background layers ${m.bgl}`);
     check(m.sd > 0 && m.brokenImg === 0, `chibi images ${m.sd}, broken ${m.brokenImg}`);
-    check(!m.sekai, 'no sekai.best on page');
+    check(!m.sekai, 'no sekai.best or pjsk.moe on page');
     check(m.paper, 'paper body in comic mode');
     check(errors.length === 0, `no page/network errors ${errors.join(' | ')}`);
     check(curtainPlayed && curtainGone && curtainOnce, `curtain plays once per session and removes itself ${JSON.stringify({ curtainPlayed, curtainGone, curtainOnce })}`);

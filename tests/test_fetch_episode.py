@@ -38,6 +38,18 @@ class FakeOpener:
         return FakeResponse(self.bodies.get(req.full_url, b'x'))
 
 
+def primary(bundle, sid):
+    return fe.scenario_urls(bundle, sid)[0]
+
+
+def fallback(bundle, sid):
+    return fe.scenario_urls(bundle, sid)[1]
+
+
+def banner_primary(bundle):
+    return fe.banner_urls(bundle)[0]
+
+
 class FetcherTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -99,8 +111,9 @@ class FetcherTest(unittest.TestCase):
 class PlanTest(unittest.TestCase):
     ASSET = {
         'm_Name': 'event_9_01', 'FirstBackground': 'bg_a',
-        'TalkData': [{'WindowDisplayName': '一歌'}, {'WindowDisplayName': '咲希的訊息'},
+        'TalkData': [{'WindowDisplayName': '一歌', 'Body': '早安。'}, {'WindowDisplayName': '咲希的訊息'},
                      {'WindowDisplayName': '真堂'}, {'WindowDisplayName': '星乃一歌'}],
+        'Snippets': [{'Action': 1, 'ReferenceIndex': 0}],
         'SpecialEffectData': [{'EffectType': 7, 'StringVal': 'bg_b'}, {'EffectType': 8, 'StringVal': '中庭'},
                               {'EffectType': 7, 'StringVal': 'bg_a'}],
     }
@@ -113,8 +126,9 @@ class PlanTest(unittest.TestCase):
         self.assertEqual(fe.character_ids(self.ASSET, self.CHARS), [1, 2])
 
     def test_urls(self):
-        self.assertEqual(fe.scenario_url('event_x_2025', 'event_9_01'),
-                         'https://storage.sekai.best/sekai-tc-assets/event_story/event_x_2025/scenario/event_9_01.asset')
+        self.assertEqual(fe.scenario_urls('event_x_2025', 'event_9_01'), [
+            'https://storage.pjsk.moe/sekai-tw-assets/event_story/event_x_2025/scenario/event_9_01.json',
+            'https://storage.sekai.best/sekai-tc-assets/event_story/event_x_2025/scenario/event_9_01.asset'])
         self.assertEqual(fe.background_url('bg_a'),
                          'https://storage.sekai.best/sekai-jp-assets/scenario/background/bg_a/bg_a.webp')
         self.assertEqual(fe.sd_url(3), 'https://storage.sekai.best/sekai-jp-assets/bonds_honor/character/chr_sd_03_01.webp')
@@ -127,7 +141,7 @@ class PlanTest(unittest.TestCase):
 
     def test_run_end_to_end_with_fake_http(self):
         index = {'events': [{'id': 9, 'bundle': 'b', 'eps': [[1, 't', 'event_9_01']]}], 'chars': self.CHARS}
-        opener = FakeOpener({fe.scenario_url('b', 'event_9_01'): json.dumps(self.ASSET).encode()})
+        opener = FakeOpener({primary('b', 'event_9_01'): json.dumps(self.ASSET).encode()})
         with tempfile.TemporaryDirectory() as out:
             f = fe.Fetcher(opener, sleep=lambda s: None, log=lambda *a: None)
             fe.run('event_9_01', index, out, f)
@@ -163,8 +177,8 @@ class EventTest(unittest.TestCase):
         self.tmp.cleanup()
 
     def opener(self, ep1=None):
-        return FakeOpener({fe.scenario_url('b', 'event_9_01'): json.dumps(ep1 or self.EP1).encode(),
-                           fe.scenario_url('b', 'event_9_02'): json.dumps(self.EP2).encode()})
+        return FakeOpener({primary('b', 'event_9_01'): json.dumps(ep1 or self.EP1).encode(),
+                           primary('b', 'event_9_02'): json.dumps(self.EP2).encode()})
 
     def fetcher(self, opener, **kw):
         return fe.Fetcher(opener, sleep=lambda s: None, log=lambda *a: None, **kw)
@@ -177,8 +191,9 @@ class EventTest(unittest.TestCase):
 
     def test_run_event_japanese_episode_leaves_no_file(self):
         opener = self.opener(self.JP)
+        opener.bodies[fallback('b', 'event_9_01')] = json.dumps(self.JP).encode()
         r = fe.run_event(self.EVENT, self.index, self.out, self.fetcher(opener))
-        self.assertEqual(r, {'status': 'jp', 'requests': 1, 'sids': []})
+        self.assertEqual(r, {'status': 'jp', 'requests': 2, 'sids': []})
         self.assertEqual(self.assets(), [])
         self.assertEqual(os.listdir(os.path.join(self.out, '.tmp')), [])
 
@@ -219,6 +234,135 @@ class EventTest(unittest.TestCase):
         self.assertEqual(r, {'status': 'jp', 'requests': 0, 'sids': [], 'removed': ['event_9_01.asset']})
         self.assertEqual(self.assets(), [])
 
+    def read(self, sid):
+        with open(os.path.join(self.out, sid + '.asset'), encoding='utf-8') as f:
+            return json.load(f)
+
+    def test_primary_script_is_used_without_asking_the_fallback_and_gets_its_m_name(self):
+        opener = self.opener()
+        r = fe.run_event(self.EVENT, self.index, self.out, self.fetcher(opener))
+        self.assertEqual(r['status'], 'done')
+        urls = [q.full_url for q in opener.requests]
+        self.assertNotIn(fallback('b', 'event_9_01'), urls)
+        self.assertNotIn(fallback('b', 'event_9_02'), urls)
+        self.assertEqual(self.read('event_9_01')['m_Name'], 'event_9_01')
+        self.assertEqual(self.read('event_9_01')['TalkData'], self.EP1['TalkData'])
+
+    def test_an_existing_m_name_is_kept(self):
+        opener = self.opener({**self.EP1, 'm_Name': 'from_the_file'})
+        fe.run_event(self.EVENT, self.index, self.out, self.fetcher(opener))
+        self.assertEqual(self.read('event_9_01')['m_Name'], 'from_the_file')
+
+    def test_primary_404_falls_back(self):
+        opener = self.opener()
+        opener.missing.add(primary('b', 'event_9_01'))
+        opener.bodies[fallback('b', 'event_9_01')] = json.dumps(self.EP1).encode()
+        r = fe.run_event(self.EVENT, self.index, self.out, self.fetcher(opener))
+        self.assertEqual(r, {'status': 'done', 'requests': 2 + 1 + 1 + 2, 'sids': ['event_9_01', 'event_9_02']})
+        self.assertEqual(self.read('event_9_01')['m_Name'], 'event_9_01')
+
+    def test_japanese_primary_falls_back_to_a_chinese_script(self):
+        opener = self.opener(self.JP)
+        opener.bodies[fallback('b', 'event_9_01')] = json.dumps(self.EP1).encode()
+        r = fe.run_event(self.EVENT, self.index, self.out, self.fetcher(opener))
+        self.assertEqual(r['status'], 'done')
+        self.assertEqual(self.read('event_9_01')['TalkData'], self.EP1['TalkData'])
+        self.assertEqual(os.listdir(os.path.join(self.out, '.tmp')), [])
+
+    def test_primary_connection_error_falls_back(self):
+        import urllib.error
+        opener = self.opener()
+        opener.bodies[fallback('b', 'event_9_01')] = json.dumps(self.EP1).encode()
+        bad = primary('b', 'event_9_01')
+        def flaky(req, timeout=None):
+            if req.full_url == bad:
+                opener.requests.append(req)
+                raise urllib.error.URLError('EOF occurred in violation of protocol')
+            return opener(req, timeout)
+        r = fe.run_event(self.EVENT, self.index, self.out, self.fetcher(flaky))
+        self.assertEqual(r['status'], 'done')
+
+    def test_error_on_one_mirror_and_404_on_the_other_is_missing(self):
+        import urllib.error
+        opener = self.opener()
+        opener.missing.add(fallback('b', 'event_9_01'))
+        bad = primary('b', 'event_9_01')
+        def flaky(req, timeout=None):
+            if req.full_url == bad:
+                raise urllib.error.HTTPError(bad, 503, 'busy', {}, None)
+            return opener(req, timeout)
+        r = fe.run_event(self.EVENT, self.index, self.out, self.fetcher(flaky))
+        self.assertEqual(r, {'status': 'missing', 'requests': 2, 'sids': []})
+
+    def test_errors_on_every_mirror_raise(self):
+        import urllib.error
+        def down(req, timeout=None):
+            raise urllib.error.URLError('down')
+        with self.assertRaises(urllib.error.URLError):
+            fe.run_event(self.EVENT, self.index, self.out, self.fetcher(down))
+        self.assertEqual(self.assets(), [])
+
+    def test_budget_runs_out_between_mirrors_reports_partial(self):
+        opener = self.opener()
+        opener.missing.add(primary('b', 'event_9_01'))
+        r = fe.run_event(self.EVENT, self.index, self.out, self.fetcher(opener, max_requests=1))
+        self.assertEqual(r, {'status': 'partial', 'requests': 1, 'sids': []})
+        self.assertEqual(self.assets(), [])
+
+    def test_single_episode_run_falls_back_and_stamps_m_name(self):
+        opener = self.opener()
+        opener.missing.add(primary('b', 'event_9_01'))
+        opener.bodies[fallback('b', 'event_9_01')] = json.dumps(self.EP1).encode()
+        self.assertEqual(fe.run('event_9_01', self.index, self.out, self.fetcher(opener)), 'done')
+        self.assertEqual(self.read('event_9_01')['m_Name'], 'event_9_01')
+
+    def test_single_episode_run_falls_back_from_japanese_or_invalid(self):
+        for bad in [json.dumps(self.JP).encode(), b'<html>oops</html>']:
+            with self.subTest(bad=bad[:6]):
+                for f in self.assets():
+                    os.remove(os.path.join(self.out, f))
+                opener = self.opener()
+                opener.bodies[primary('b', 'event_9_01')] = bad
+                opener.bodies[fallback('b', 'event_9_01')] = json.dumps(self.EP1).encode()
+                self.assertEqual(fe.run('event_9_01', self.index, self.out, self.fetcher(opener)), 'done')
+                self.assertEqual(self.read('event_9_01')['TalkData'], self.EP1['TalkData'])
+
+    def test_malformed_background_fields_fall_back_instead_of_sticking(self):
+        for broken in [{'FirstBackground': 7}, {'FirstBackground': []}, {'SpecialEffectData': ['x']},
+                       {'SpecialEffectData': 3}, {'SpecialEffectData': [{'EffectType': 7, 'StringVal': []}]},
+                       {'SpecialEffectData': [{'EffectType': 8, 'StringVal': 5}]}]:
+            with self.subTest(broken=broken):
+                for f in self.assets():
+                    os.remove(os.path.join(self.out, f))
+                opener = self.opener({**self.EP1, **broken})
+                opener.bodies[fallback('b', 'event_9_01')] = json.dumps(self.EP1).encode()
+                r = fe.run_event(self.EVENT, self.index, self.out, self.fetcher(opener))
+                self.assertEqual(r['status'], 'done')
+                self.assertEqual(self.read('event_9_01')['FirstBackground'], 'bg_a')
+
+    def test_single_episode_run_keeps_nothing_when_every_mirror_is_japanese(self):
+        opener = self.opener(self.JP)
+        opener.bodies[fallback('b', 'event_9_01')] = json.dumps(self.JP).encode()
+        self.assertEqual(fe.run('event_9_01', self.index, self.out, self.fetcher(opener)), 'jp')
+        self.assertEqual(self.assets(), [])
+
+    def test_cli_single_episode_exit_codes(self):
+        idx = os.path.join(self.out, 'index.json')
+        with open(idx, 'w', encoding='utf-8') as f:
+            json.dump(self.index, f)
+        cases = [(self.EP1, None, 0), (self.JP, self.JP, 3)]
+        for i, (ep1, fb, code) in enumerate(cases):
+            opener = self.opener(ep1)
+            if fb is not None:
+                opener.bodies[fallback('b', 'event_9_01')] = json.dumps(fb).encode()
+            out = os.path.join(self.out, 'raw%d' % i)
+            with open(os.devnull, 'w') as devnull:
+                import contextlib
+                with contextlib.redirect_stdout(devnull):
+                    got = fe.main(['event_9_01', '--index', idx, '--out', out], opener=opener, sleep=lambda s: None,
+                                  log=lambda *a: None, now=calendar.timegm((2026, 6, 1, 0, 0, 0)))
+            self.assertEqual(got, code)
+
     def test_cli_bad_index_still_prints_json_error(self):
         import io
         from contextlib import redirect_stdout
@@ -252,16 +396,16 @@ class EventTest(unittest.TestCase):
 
     def test_first_script_404_reports_missing_without_file(self):
         opener = self.opener()
-        opener.missing.add(fe.scenario_url('b', 'event_9_01'))
+        opener.missing.update(fe.scenario_urls('b', 'event_9_01'))
         r = fe.run_event(self.EVENT, self.index, self.out, self.fetcher(opener))
-        self.assertEqual(r, {'status': 'missing', 'requests': 1, 'sids': []})
+        self.assertEqual(r, {'status': 'missing', 'requests': 2, 'sids': []})
         self.assertEqual(self.assets(), [])
 
     def test_later_script_404_reports_missing_with_fetched_sids(self):
         opener = self.opener()
-        opener.missing.add(fe.scenario_url('b', 'event_9_02'))
+        opener.missing.update(fe.scenario_urls('b', 'event_9_02'))
         r = fe.run_event(self.EVENT, self.index, self.out, self.fetcher(opener))
-        self.assertEqual(r, {'status': 'missing', 'requests': 4, 'sids': ['event_9_01']})
+        self.assertEqual(r, {'status': 'missing', 'requests': 5, 'sids': ['event_9_01']})
 
     def test_background_404_is_recorded_as_missing_and_the_event_still_completes(self):
         # Owner, 2026-11-08: events 162 and 171 each lack one background on the mirror; the episode is built
@@ -295,7 +439,7 @@ class EventTest(unittest.TestCase):
         with open(idx, 'w', encoding='utf-8') as f:
             json.dump(self.index, f)
         opener = self.opener()
-        opener.missing.add(fe.scenario_url('b', 'event_9_01'))
+        opener.missing.update(fe.scenario_urls('b', 'event_9_01'))
         buf = io.StringIO()
         with redirect_stdout(buf):
             code = fe.main(['--event', '9', '--index', idx, '--out', os.path.join(self.out, 'raw')], opener=opener, sleep=lambda s: None, log=lambda *a: None)
@@ -342,7 +486,7 @@ class ScriptValidityTest(unittest.TestCase):
         bodies = {}
         for e in [self.E9, self.E8, self.E7]:
             for ep in e['eps']:
-                bodies[fe.scenario_url(e['bundle'], ep[2])] = json.dumps(self.TC).encode()
+                bodies[primary(e['bundle'], ep[2])] = json.dumps(self.TC).encode()
         return FakeOpener(bodies)
 
     def fetcher(self, opener, **kw):
@@ -356,7 +500,7 @@ class ScriptValidityTest(unittest.TestCase):
 
     def test_malformed_episode_is_error_and_leaves_no_script(self):
         opener = self.opener()
-        opener.bodies[fe.scenario_url('b9', 'event_9_02')] = b'<html>oops</html>'
+        opener.bodies[primary('b9', 'event_9_02')] = b'<html>oops</html>'
         r = self.event(self.E9, opener)
         self.assertEqual(r['status'], 'error')
         self.assertEqual(r['removed'], ['event_9_01.asset'])
@@ -372,7 +516,7 @@ class ScriptValidityTest(unittest.TestCase):
 
     def test_japanese_later_episode_removes_whole_event(self):
         opener = self.opener()
-        opener.bodies[fe.scenario_url('b8', 'event_8_02')] = json.dumps(self.JP).encode()
+        opener.bodies[primary('b8', 'event_8_02')] = json.dumps(self.JP).encode()
         r = self.event(self.E8, opener)
         self.assertEqual(r['status'], 'jp')
         self.assertEqual(r['removed'], ['event_8_01.asset'])
@@ -402,7 +546,7 @@ class ScriptValidityTest(unittest.TestCase):
 
     def test_nested_garbage_is_error(self):
         opener = self.opener()
-        opener.bodies[fe.scenario_url('b9', 'event_9_01')] = json.dumps({'TalkData': [1, 2], 'Snippets': [{'Action': 1, 'ReferenceIndex': 0}]}).encode()
+        opener.bodies[primary('b9', 'event_9_01')] = json.dumps({'TalkData': [1, 2], 'Snippets': [{'Action': 1, 'ReferenceIndex': 0}]}).encode()
         self.assertEqual(self.event(self.E9, opener)['status'], 'error')
 
     def test_existing_invalid_script_returns_error_with_removed(self):
@@ -506,25 +650,43 @@ class BannersTest(unittest.TestCase):
         self.tmp.cleanup()
 
     def fetcher(self, opener):
-        return fe.Fetcher(opener, max_requests=fe.BANNER_MAX, sleep=self.sleeps.append, log=lambda *a: None)
+        return fe.Fetcher(opener, max_requests=2 * fe.BANNER_MAX, sleep=self.sleeps.append, log=lambda *a: None)
 
     def path(self, e):
         return os.path.join(self.out, 'banner', e['bundle'] + '.webp')
 
-    def test_banner_url_is_tc_home_banner(self):
-        self.assertEqual(fe.banner_url('event_colors_2025'),
-                         'https://storage.sekai.best/sekai-tc-assets/home/banner/event_colors_2025/event_colors_2025.webp')
+    def test_banner_urls_are_tw_then_tc_home_banner(self):
+        self.assertEqual(fe.banner_urls('event_colors_2025'), [
+            'https://storage.pjsk.moe/sekai-tw-assets/home/banner/event_colors_2025/event_colors_2025.webp',
+            'https://storage.sekai.best/sekai-tc-assets/home/banner/event_colors_2025/event_colors_2025.webp'])
 
     def test_banners_done_missing_and_invalid(self):
-        opener = FakeOpener({fe.banner_url('event_b9'): WEBP, fe.banner_url('event_b7'): b'<html>'},
-                            missing=[fe.banner_url('event_b8')])
+        b8, b7 = fe.banner_urls('event_b8'), fe.banner_urls('event_b7')
+        opener = FakeOpener({banner_primary('event_b9'): WEBP, b7[0]: b'<html>'}, missing=[*b8, b7[1]])
         r = fe.run_banners([self.E9, self.E8, self.E7], self.out, self.fetcher(opener))
-        self.assertEqual(r, {'status': 'done', 'requests': 3, 'events': [
+        self.assertEqual(r, {'status': 'done', 'requests': 5, 'events': [
             {'id': 9, 'status': 'done'}, {'id': 8, 'status': 'missing'}, {'id': 7, 'status': 'error'}]})
         self.assertTrue(os.path.exists(self.path(self.E9)))
         self.assertFalse(os.path.exists(self.path(self.E8)))
         self.assertFalse(os.path.exists(self.path(self.E7)))  # not a WebP: no file left behind
-        self.assertEqual(self.sleeps, [5.0, 5.0])
+        self.assertEqual(self.sleeps, [5.0] * 4)
+        self.assertEqual([q.full_url for q in opener.requests[:1]], [banner_primary('event_b9')])  # primary served it
+
+    def test_banner_falls_back_only_when_the_primary_fails(self):
+        import urllib.error
+        b9, b8 = fe.banner_urls('event_b9'), fe.banner_urls('event_b8')
+        opener = FakeOpener({b9[1]: WEBP}, missing=[b9[0], b8[1]])
+        inner = opener.__call__
+        def flaky(req, timeout=None):
+            if req.full_url == b8[0]:
+                opener.requests.append(req)
+                raise urllib.error.URLError('EOF occurred in violation of protocol')
+            return inner(req, timeout)
+        r = fe.run_banners([self.E9, self.E8], self.out, self.fetcher(flaky))
+        # A primary error plus a fallback 404 is not proof the banner does not exist: error, asked again later.
+        self.assertEqual(r['events'], [{'id': 9, 'status': 'done'}, {'id': 8, 'status': 'error'}])
+        self.assertEqual([q.full_url for q in opener.requests], [b9[0], b9[1], b8[0], b8[1]])
+        self.assertTrue(os.path.exists(self.path(self.E9)))
 
     def test_existing_banner_is_done_without_request(self):
         os.makedirs(os.path.join(self.out, 'banner'))
@@ -558,7 +720,7 @@ class BannersTest(unittest.TestCase):
             self.assertEqual(json.loads(buf.getvalue().strip().splitlines()[-1])['status'], 'error')
         sleeps = []
         buf = io.StringIO()
-        opener = FakeOpener({fe.banner_url('event_b%d' % i): WEBP for i in range(1, 7)})
+        opener = FakeOpener({banner_primary('event_b%d' % i): WEBP for i in range(1, 7)})
         with redirect_stdout(buf):
             code = fe.main(['--banners', '4,3', '--index', idx, '--state', st, '--out', self.out], opener=opener, sleep=sleeps.append, log=lambda *a: None)
         self.assertEqual(code, 0)

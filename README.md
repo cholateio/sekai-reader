@@ -51,11 +51,11 @@ TypeScript、Vite 6（沒有 UI 框架）、Spine（`@esotericsoftware/spine-web
 ## 隱私
 
 - 瀏覽器的 localStorage 只存閱讀偏好：黑白模式、深色模式、最近讀的五話與各自的位置。
-- 網頁只載入自己的檔案和 Google Fonts（Google 會看到你的 IP）；不連任何遊戲伺服器或 Sekai-World，沒有流量分析，也沒有帳號。
+- 網頁只載入自己的檔案和 Google Fonts（Google 會看到你的 IP）；不連任何遊戲伺服器、Sekai-World 或 Moesekai，沒有流量分析，也沒有帳號。
 - 產線的金鑰只存在 GitHub Actions secrets，而且只交給需要它的那一個步驟。
 
 ## 授權與版權
 
-程式碼以 [MIT](LICENSE) 授權。MIT 不涵蓋遊戲內容：劇本文字、背景、活動橫幅與角色圖像的權利屬於 SEGA、Colorful Palette 與 Crypton Future Media，資料取自 Sekai-World。這是非官方、非商業的粉絲專案。
+程式碼以 [MIT](LICENSE) 授權。MIT 不涵蓋遊戲內容：劇本文字、背景、活動橫幅與角色圖像的權利屬於 SEGA、Colorful Palette 與 Crypton Future Media，資料取自 Sekai-World 與 Moesekai。這是非官方、非商業的粉絲專案。
 
 播放小人的 Spine Runtimes 依其授權條款，整合它的開發者須持有 Spine Editor 授權（本站的授權由作者購買，讀者不需要）；fork 本專案並啟用動態小人前，請先取得你自己的授權。
