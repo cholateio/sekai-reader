@@ -318,7 +318,11 @@ async function directPhase(d: RunDeps, s: PipelineState, index: IndexFile, sum: 
   sum.skipped = r.skipped;
 }
 
-const CHILD_ENV = () => ({ PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '', PYTHONIOENCODING: 'utf-8' });
+// TMPDIR is passed so children share the caller's temp root (tests point it at a per-run dir); it is not a secret.
+const CHILD_ENV = () => ({
+  PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '', PYTHONIOENCODING: 'utf-8',
+  ...(process.env.TMPDIR ? { TMPDIR: process.env.TMPDIR } : {}),
+});
 
 function run(cmd: string, args: string[], timeoutMs: number): Promise<{ code: number; stdout: string; stderr: string }> {
   return new Promise(resolve => {
@@ -506,7 +510,7 @@ function realDeps(): RunDeps {
 const HELP = `usage: tsx scripts/pipeline/run.ts <phase> [--event N] [--direct N]
 phases:
   plan           add new index events, flag a deploy if site sources changed, report whether this run has work (work=)
-  fetch          update the queue, fetch at most one event, build its episodes, then up to 4 home banners,
+  fetch          update the queue, fetch at most one event or main-story chapter, build its episodes, then up to 4 event or main-story banners,
                  (CHIBIS=on) up to 4 Spine chibi sets, and rebuild the published episodes when the parser or
                  chibi catalogue changed
   direct         reconcile and collect storyboard batches, submit due episodes (needs ANTHROPIC_API_KEY)

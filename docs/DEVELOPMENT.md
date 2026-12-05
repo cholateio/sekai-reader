@@ -19,7 +19,7 @@ npm run dev                          # -> http://localhost:5173
 Cloudflare Worker `sekai-reader-cron`（`worker/`）每小時 :23 呼叫 GitHub 的 workflow_dispatch，啟動 `.github/workflows/pipeline.yml`。大部分時候這一輪沒有工作，更新完活動目錄就結束。有工作時依序：
 
 1. 從 R2 私有 bucket 同步素材下來。
-2. fetch 階段：最多抓一期活動（優先序：強制 > 新活動 > 續抓 > 日文／未上架複查 > 補舊活動），再抓活動橫幅、Spine 小人（`CHIBIS=on` 時每小時最多 4 套），把抓到的小人發布進網站，必要時重建已發布的話數 JSON。
+2. fetch 階段：最多抓一期活動或一段主線（優先序：強制 > 新活動 > 續抓 > 日文／未上架複查 > 補舊活動；沒有活動要抓時才輪到主線章節），再抓活動與主線段落橫幅（合計每小時最多 4 張）、Spine 小人（`CHIBIS=on` 時每小時最多 4 套），把抓到的小人發布進網站，必要時重建已發布的話數 JSON。
 3. 同步回 R2。
 4. direct 階段：向 Anthropic 收回已完成的分鏡批次、送出新的。
 5. 把狀態、目錄、分鏡提交回 main；網站有變動時 `npm run build` 後 `wrangler pages deploy`。
@@ -61,7 +61,7 @@ Cloudflare Worker `sekai-reader-cron`（`worker/`）每小時 :23 呼叫 GitHub 
 | `npm run check:layout` | 建置後用無頭 Chromium 以 390×844 檢查版面（寬度、格子數、破圖、不得出現 `sekai.best` 或 `pjsk.moe`），截圖在 `scratch/` |
 | `npm run build:episode <sid>` | `.asset` → 話數 JSON、背景轉 WebP、重寫 manifest |
 | `npx tsx scripts/publish_chibis.ts` | 把 `assets/raw/chibi/` 的小人複製到 `assets/public/chibi/` 並重寫 manifest；不發任何請求 |
-| `npm run pipeline -- <plan\|fetch\|direct\|mark-deployed>` | 本機跑產線的單一階段。`fetch --event N` 會連素材鏡像站，`direct` 要 `ANTHROPIC_API_KEY` 且會花錢；兩者都不帶時是離線演練 |
+| `npm run pipeline -- <plan\|fetch\|direct\|mark-deployed>` | 本機跑產線的單一階段。`fetch` 在佇列（活動、主線、橫幅、小人）有到期的工作時會連素材鏡像站，`--event N` 只是讓該期優先、仍要符合抓取條件；`direct` 要 `ANTHROPIC_API_KEY` 且會花錢；`plan` 與 `mark-deployed` 不連外，只動本機的狀態檔 |
 | `python3 scripts/fetch_episode.py --event <id>` | 抓一期活動的素材（最多 40 個請求、間隔 5 秒）。平常由產線執行，只有素材遺失時才手動跑 |
 
 ## 產線的環境變數

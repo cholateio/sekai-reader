@@ -24,11 +24,6 @@ export function speakerSide(): { side(name: string): Side; reset(): void } {
   };
 }
 
-/** Every rendered line carries data-r; tests assert each r appears exactly once. */
-export function lineEl(tag: string, cls: string, line: Line, text: string = line.body): HTMLElement {
-  return h(tag, { class: cls, 'data-r': line.r }, text);
-}
-
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const PAD = 16;
 const INK = '#14161b';

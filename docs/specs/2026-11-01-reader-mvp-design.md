@@ -38,7 +38,7 @@
 - 靜態小人：`https://storage.sekai.best/sekai-jp-assets/bonds_honor/character/chr_sd_{unitId:02}_01.webp`，160 × 136，每角色一張。`unitId` 是 `gameCharacterUnits` 的 id；主要 20 位角色與其 `gameCharacters` id 相同。173-1 需要 01 一歌、02 咲希、03 穗波、04 志步。
 - 這些伺服器只擋帶外站 Referer 的請求（2026-10-31 實測）。抓取時不送 Referer，User-Agent 寫上專案名稱與 repo 網址，每個請求間隔至少 1 秒，已存在的檔案不重抓。
 - 抓取工具是一支一次性腳本（`scripts/fetch_episode.py`），參數是話數 id，只抓那一話需要的檔案到 `assets/`（git 忽略）。腳本內建硬上限：單次執行最多 20 個請求。腳本的測試用假的 HTTP 層，不實際連線。
-- 173-1 需要的 7 個檔案已在開發機暫存區（`scratchpad/assets173/`），第一次建置直接複製進 `assets/raw/`，不重新抓。只有檔案遺失時才允許用腳本重抓，重抓的請求計入下方驗收第 7 點的額度。
+- 173-1 需要的 7 個檔案當時在開發機暫存區（`scratchpad/assets173/`，已不存在），第一次建置直接複製進 `assets/raw/`，不重新抓。只有檔案遺失時才允許用腳本重抓，重抓的請求計入下方驗收第 7 點的額度。
 
 ### 專案形態
 
@@ -55,7 +55,7 @@
 
 這是整個設計的核心。三者各自獨立產生與快取，改其中一層不必重做其他兩層。
 
-**1. 劇本（episode JSON）**：由 `.asset` 轉成閱讀用格式，建置時產生，放在 `assets/episodes/{sid}.json`。
+**1. 劇本（episode JSON）**：由 `.asset` 轉成閱讀用格式，建置時產生，放在 `assets/public/episodes/{sid}.json`。
 
 - `sid`：話數 id，以檔案的 `m_Name` 為準，不信任檔內的 `ScenarioId`（173-1 的檔內寫 172-1）。
 - `firstBg`：開場背景 id。
@@ -92,7 +92,7 @@
 ### 角色圖層
 
 - 定義 `CharacterArt` 介面：輸入角色名、情緒、尺寸（一般／中／大），輸出一個 DOM 元素。渲染層只透過這個介面取得角色畫面，不知道背後是圖片還是 Spine。
-- MVP 實作 `StaticChibiArt`：主要 26 位角色用靜態小人圖（`assets/sd/chr_sd_{id}_01.webp`）。情緒參數在這個實作裡忽略。
+- MVP 實作 `StaticChibiArt`：主要 26 位角色用靜態小人圖（`assets/public/sd/chr_sd_{id}_01.webp`）。情緒參數在這個實作裡忽略。
 - 上線前會換成 Spine 預先渲染的姿勢圖（`SpineSpriteArt`），同一介面；屆時情緒與 `motion` 才派上用場。設計上要讓替換只動一個檔案。
 - **沒有圖的角色**（真堂等配角、「？？？」、「眾人」）：不畫人物，名字寫在那句對話框左上角的灰藍色名牌上（owner 2026-12-04 改：原本的名字圓圈又醜又擠）。多人合說一句時（「杏、心羽、冬彌、洸太郎」）拆開，主要角色各自畫人物，其餘的寫在名牌上。主要角色的靜態圖載入失敗時仍顯示代表色圓圈。
 - **不顯示名字下標。** 主角不在小人下方標名字；名牌只給格子裡沒畫出人物的說話者。獨白格（`mono`）不畫人物，所以心聲雲朵的說話者一律掛名牌，主要角色也一樣，同一人連想只掛第一句（owner 2026-12-05：原本看不出是誰的想法）。
@@ -118,10 +118,12 @@ data/           tc-event-index.json（活動目錄與角色表，進 git）
 storyboards/    event_173_01.json（進 git）
 prompts/        storyboard_director.md
 scripts/        fetch_episode.py、build_episode.ts（.asset → episode JSON 與背景縮圖）
-assets/         git 忽略：raw/（.asset、原圖）、episodes/、bg/、sd/
+assets/         git 忽略：raw/（.asset、原圖）、public/（episodes/、bg/、sd/，Vite publicDir）
 tests/
 docs/specs/     本文件
 ```
+
+這是 MVP 當時的配置；現況以 AGENTS.md 的 File layout 為準。
 
 交接包（`docs/sekai-reader-handoff/`）在移植完成後刪除，原型 HTML 不再維護。活動目錄與角色表沿用交接包的 `data/tc-event-index.json`。
 
@@ -146,5 +148,9 @@ docs/specs/     本文件
 
 ## 參考
 
-- `docs/sekai-reader-handoff/`：原型原始碼、分鏡範例、提示詞草稿、腳本。
-- 試作版第二版：開發機暫存區 `scratchpad/spike/sekai-comic-spike.html` 與 `build_spike.py`，已實作背景取景、斜切分格、靜態小人，可直接參考實作細節。
+- `docs/sekai-reader-handoff/`：原型原始碼、分鏡範例、提示詞草稿、腳本（已刪除，git 歷史可查）。
+- 試作版第二版（已不存在，做法都已移進 `src/`）：當時在開發機暫存區 `scratchpad/spike/sekai-comic-spike.html` 與 `build_spike.py`，已實作背景取景、斜切分格、靜態小人，可直接參考實作細節。
+
+## 版本紀錄
+
+- 2026-12-06 收尾整理：素材路徑改成現況的 `assets/public/`；交接包、暫存區與試作版標明已不存在。

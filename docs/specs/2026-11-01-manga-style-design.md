@@ -141,7 +141,7 @@ MVP 做出來之後，使用者在手機上讀 173-1，和紙本漫畫對照後�
 
 - 畫面層的改動集中在 `src/render/comic/`；對白框獨立成一個模組（形狀規則、SVG 畫法各一檔）。
 - 團體彩蛋的對照表放在 `src/app/catalog.ts` 旁，渲染層只收「團體代號」。
-- 樣稿在本機 `.superpowers/brainstorm/2356719-1793512603/content/`（`style-direction-v2.html` 是彩色版，`color-vs-bw.html` 是黑白對照），**不進 git**：裡面有遊戲台詞原文。建置者可以在本機參考它的 SVG 畫法與 CSS 數值。
+- 樣稿在本機 `.superpowers/brainstorm/2356719-1793512603/content/`（`style-direction-v2.html` 是彩色版，`color-vs-bw.html` 是黑白對照），**不進 git**：裡面有遊戲台詞原文。建置者可以在本機參考它的 SVG 畫法與 CSS 數值。（2026-12-06：樣稿已不在本機，做法都已併入 `src/render/comic/`。）
 
 ### 建置者檢查後補充的決定（設計者的決定，不是使用者的）
 

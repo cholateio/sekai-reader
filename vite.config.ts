@@ -63,5 +63,6 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     include: ['tests/**/*.test.ts'],
+    globalSetup: ['tests/tmpdir.setup.ts'],
   },
 });

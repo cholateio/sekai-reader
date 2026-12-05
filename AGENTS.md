@@ -3,11 +3,11 @@
 
 ## Project goal
 
-A static web reader that turns Project SEKAI Traditional Chinese event stories into phone-friendly vertical comics for fans who want to read without the game.
+A static web reader that turns Project SEKAI Traditional Chinese event and main stories into phone-friendly vertical comics for fans who want to read without the game.
 
 ## Stack
 
-- Language / framework: TypeScript, Vite 6, no UI framework (own `h()` helper); Python 3 for the one-off fetch script
+- Language / framework: TypeScript, Vite 6, no UI framework (own `h()` helper); Python 3 for the fetch, index and script-compacting tools
 - Services: GitHub Actions pipeline started hourly by a Cloudflare Worker cron, Cloudflare Pages (direct upload) + private R2 bucket, Anthropic API (storyboards)
 - Test: `npm test`
 
@@ -15,7 +15,7 @@ A static web reader that turns Project SEKAI Traditional Chinese event stories i
 
 - `src/scenario/` — `.asset` → episode model (`parseScenario`), per-line Spine chibi from the costume worn (`chibi.ts`), mood labels
 - `src/storyboard/` — storyboard types, validation, rule-based fallback board, per-episode board fetch (`/storyboards/{sid}.json`, served and emitted by the plugin in `vite.config.ts`)
-- `src/render/` — comic renderer (`comic/`: panels, who gets a figure and who a name plate on the bubble `cast.ts`, bubble shape rules `shape.ts`, SVG outlines `bubbleSvg.ts`, backgrounds and effect layers, slanted layout)
+- `src/render/` — comic renderer (`comic/`: panels, who gets a figure and who a name plate on the bubble `cast.ts`, bubble shape rules `shape.ts`, SVG outlines `bubbleSvg.ts`, read-out documents (letters, messages, posts) `insert.ts`, backgrounds and effect layers, slanted layout)
 - `src/art/` — `CharacterArt` seam: static chibi, Spine chibi (`SpineChibiArt`, on when the manifest lists `chibis`; loader `spine/load.ts`, pose and facing rules in `chibiPose.ts`, the only runtime spine-webgl import in `spine/player.ts`, which keeps the runtime licence notice; later costumes on a page reuse the first one's skeleton parse via `spine/reskin.ts`), fallback name circles
 - `src/data/` — character colours and side-character fallback, built on the index's character table
 - `src/app/` — hash router, data loading (`load.ts`: `manifest.json`, episodes), event catalog (`catalog.ts`: index wrapper, unit names, box numbers, main-story chapters and episode names), opening curtain once per session (`curtain.ts`, sessionStorage), prefs (`storage.ts`: `bw`, `dark`, `recent`, `pos:*` kept only for the 5 recent episodes), dark mode (`theme.ts`, mirrored by an inline script in `index.html`), unit easter eggs (`units.ts`), library query model (`filter.ts`: `#library?unit=&q=`), recent episodes (`recent.ts`), views (`views/`: library with its 活動｜主線 tabs, event and main-story chapter pages, reader, shared header/drawer)
@@ -23,11 +23,11 @@ A static web reader that turns Project SEKAI Traditional Chinese event stories i
 - `storyboards/` — AI-director storyboards, line numbers only (committed)
 - `static/` — committed site files served at the root by the plugin in `vite.config.ts`: `favicon.svg`, `apple-touch-icon.png`, `og.png` (share preview; original art, regenerate with `scripts/build_share_images.ts`)
 - `prompts/` — storyboard director prompt
-- `scripts/` — `build_episode.ts`, `episode_json.ts` (episode JSON shared with `rebuild_episodes.ts`, which rewrites the published episodes when the parser or chibi catalogue changes), `build_banners.ts` (event banners, two sizes), `manifest.ts` (shared `manifest.json` writer), `fetch_episode.py`, `check_layout.ts`, `build_share_images.ts`, `build_index.py`, `compact_script.py`, `publish_chibis.ts` (fetched Spine chibis → `assets/public/chibi/`, manifest `chibis`), `check_publishable.ts` (Vite build gate: no episode of a running event)
+- `scripts/` — `build_episode.ts`, `episode_json.ts` (episode JSON shared with `rebuild_episodes.ts`, which rewrites the published episodes when the parser or chibi catalogue changes), `build_banners.ts` (event and main-story banners, two sizes), `manifest.ts` (shared `manifest.json` writer), `fetch_episode.py`, `check_layout.ts`, `build_share_images.ts`, `build_index.py`, `compact_script.py`, `publish_chibis.ts` (fetched Spine chibis → `assets/public/chibi/`, manifest `chibis`), `check_publishable.ts` (Vite build gate: no episode of a running event)
 - `scripts/pipeline/` — hourly pipeline: `state.ts` (queue, spend), `director.ts` (storyboard batches), `run.ts` (phases), `commit.sh`, `setup.sh`, `setup-cron.sh`
 - `worker/` — Cloudflare Worker `sekai-reader-cron`: hourly cron that dispatches the pipeline workflow
 - `assets/` — git-ignored game assets: `raw/` inputs, `public/` reader files (Vite publicDir)
-- `tests/` — Vitest + unittest; `fixtures/` holds an original synthetic script; `real/` skips without assets
+- `tests/` — Vitest + unittest; `fixtures/` holds an original synthetic script; `real/` skips without assets; `site.surface.test.ts` pins the publishable pages, routes and root files; `tmpdir.setup.ts` gives each run its own temp dir and removes it
 - `docs/specs/` — requirement specs; the authority for what to build
 
 ## Constraints
