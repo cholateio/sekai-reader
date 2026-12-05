@@ -5,9 +5,10 @@ import type { Episode, Line } from '../../scenario/types';
 import { stripParen } from '../../scenario/text';
 import type { Panel } from '../../storyboard/types';
 import { h } from '../dom';
-import { bubble, lineEl, speakerKey, speakerSide, type Side } from './bubbles';
+import { bubble, speakerKey, speakerSide, type Side } from './bubbles';
 import { splitSpeaker, type Cast, type Member } from './cast';
 import type { UnitFlavor } from './flavor';
+import { insertCards } from './insert';
 import { shapeFor } from './shape';
 
 export interface PanelCtx {
@@ -131,8 +132,7 @@ export function buildPanel(p: Panel, ctx: PanelCtx): HTMLElement {
         L.length ? bubbles(ctx, p, L) : null, stage(ctx, L));
     }
     case 'insert':
-      return pn('insert-pn', h('div', { class: 'fxl fx-wash', 'aria-hidden': 'true' }), h('div', { class: 'insert' },
-        L.map(x => [h('small', {}, `${x.who || '旁白'} 唸出的內容`), lineEl('span', 'itext', x)])));
+      return pn('insert-pn', h('div', { class: 'fxl fx-wash', 'aria-hidden': 'true' }), insertCards(L));
     case 'close': {
       // The close-up figure always sits on the left of the grid, so tails point left.
       const fig = chip(ctx, L[0], 'l', 'lg');

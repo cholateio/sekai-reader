@@ -121,6 +121,42 @@
 /* The clipping card stays white on the black theme, so it sets its own dark text colours. */
 .comic .insert { color: var(--bubble-ink); }
 .comic .insert small { font-family: var(--font-body); color: #5f687b; font-size: 12px; }
+.comic .insert-pn { gap: 22px; }
+.comic .insert .itext p { margin: 0; }
+/* Read-out text by kind (insert.ts): paper is the default, the rest come from the script's speaker field. */
+.comic .doc-paper { position: relative; padding-top: 22px; text-align: center; }
+.comic .doc-paper .doc-h {
+  position: absolute; top: -11px; left: 50%; transform: translateX(-50%) rotate(-3deg); white-space: nowrap;
+  background: rgba(244, 220, 140, .92); color: #6a5520; padding: 2px 14px; font-weight: 700; letter-spacing: .04em;
+}
+.comic .doc-comments, .comic .doc-message, .comic .doc-broadcast { transform: none; }
+.comic .doc-comments { padding: 10px 12px; gap: 0; line-height: 1.6; }
+.comic .doc-comments .doc-h { font-weight: 700; padding-bottom: 4px; border-bottom: 1.5px solid var(--line-ink); }
+.comic .doc-comments .cm { position: relative; padding: 7px 4px 7px 26px; border-bottom: 1px solid #e3e5ea; text-align: left; }
+.comic .doc-comments .itext:last-child .cm:last-child { border-bottom: 0; }
+.comic .doc-comments .cm::before {
+  content: ""; position: absolute; left: 4px; top: 11px; width: 14px; height: 14px; border-radius: 50%; background: #9fb4d8;
+}
+.comic .doc-comments .cm:nth-child(3n+2)::before { background: #e3a6bf; }
+.comic .doc-comments .cm:nth-child(3n)::before { background: #a9d3b5; }
+.comic .doc-message { background: #eef0f5; border-radius: 16px; padding: 12px 14px; gap: 6px; }
+.comic .doc-message .doc-h { text-align: center; }
+.comic .doc-message .itext { display: grid; gap: 6px; justify-items: start; }
+.comic .doc-message .msg {
+  background: #fff; border: 1.5px solid var(--line-ink); border-radius: 14px 14px 14px 4px; padding: 5px 12px; max-width: 90%;
+}
+.comic .doc-letter {
+  transform: rotate(1deg); padding: 18px 22px; gap: 0;
+}
+.comic .doc-letter .doc-h { padding-bottom: 8px; }
+/* Ruled lines sit under the text's own line boxes (line-height 1.8 from .insert). */
+.comic .doc-letter .itext { background: repeating-linear-gradient(transparent 0 calc(1.8em - 1px), #d3d8e2 calc(1.8em - 1px) 1.8em); }
+.comic .doc-letter .sig { display: block; text-align: right; }
+.comic .doc-broadcast { background: #1d2230; color: #f4f6fb; text-align: center; padding: 14px 16px; }
+.comic .doc-broadcast .doc-h { color: #aeb6c8; text-align: left; }
+.comic .doc-broadcast .doc-h::before {
+  content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #e2564b; margin-right: 6px; vertical-align: 1px;
+}
 .comic .pop {
   min-height: 200px; justify-content: center;
   background: repeating-conic-gradient(from 0deg at 30% 85%, color-mix(in srgb, var(--hue) 26%, var(--panel)) 0deg 4deg, var(--panel) 4deg 9deg);
