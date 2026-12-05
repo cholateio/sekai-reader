@@ -133,6 +133,14 @@ class PlanTest(unittest.TestCase):
                          'https://storage.sekai.best/sekai-jp-assets/scenario/background/bg_a/bg_a.webp')
         self.assertEqual(fe.sd_url(3), 'https://storage.sekai.best/sekai-jp-assets/bonds_honor/character/chr_sd_03_01.webp')
 
+    def test_main_story_urls_use_the_unitstory_folder(self):
+        self.assertEqual(fe.scenario_urls('light-sound-story-chapter', 'leo_01_00', main=True), [
+            'https://storage.pjsk.moe/sekai-tw-assets/scenario/unitstory/light-sound-story-chapter/leo_01_00.json',
+            'https://storage.sekai.best/sekai-tc-assets/scenario/unitstory/light-sound-story-chapter/leo_01_00.asset'])
+        for bad in ['../x', 'a/b', 'A', '']:
+            with self.assertRaises(ValueError):
+                fe.scenario_urls(bad, 'leo_01_00', main=True)
+
     def test_find_bundle(self):
         index = {'events': [{'id': 9, 'bundle': 'event_x_2025', 'eps': [[1, 't', 'event_9_01']]}]}
         self.assertEqual(fe.find_bundle(index, 'event_9_01'), 'event_x_2025')
@@ -625,6 +633,28 @@ class ClosedGateTest(unittest.TestCase):
             self.assertEqual(json.loads(out.strip().splitlines()[-1])['status'], 'error')
             code, reqs, _ = self.call(['event_185_01'], t - 60)
             self.assertEqual((code, reqs), (1, []))
+
+    MAIN = {'id': 9005, 'type': 'main', 'bundle': 'light-sound-story-chapter', 'eps': [[1, '序幕', 'leo_01_00', '序幕']], 'closed': None}
+
+    def write_index(self, data):
+        with open(self.idx, 'w', encoding='utf-8') as f:
+            json.dump(dict(data, chars=PlanTest.CHARS), f)
+
+    def test_cli_main_story_has_no_close_time_and_uses_unitstory(self):
+        self.write_index({'events': [self.EV], 'mains': [self.MAIN]})
+        for argv in (['--event', '9005'], ['leo_01_00']):
+            _, reqs, _ = self.call(argv, 0)
+            self.assertTrue(reqs and reqs[0].full_url.endswith('/scenario/unitstory/light-sound-story-chapter/leo_01_00.json'), argv)
+
+    def test_cli_main_story_is_known_by_its_list_not_its_type_field(self):
+        # A row that only claims to be a main story is still an event and still waits for its close time.
+        self.write_index({'events': [dict(self.MAIN, id=185)]})
+        code, reqs, _ = self.call(['--event', '185'], 0)
+        self.assertEqual((code, reqs), (1, []))
+        # An id in both lists is ambiguous: refused before any request.
+        self.write_index({'events': [dict(self.EV, id=9005)], 'mains': [self.MAIN]})
+        code, reqs, _ = self.call(['--event', '9005'], 10 ** 10)
+        self.assertEqual((code, reqs), (1, []))
 
     def test_cli_event_fetches_after_close(self):
         self.write(self.EV)

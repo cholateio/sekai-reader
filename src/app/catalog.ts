@@ -1,6 +1,7 @@
 import index from '../../data/tc-event-index.json';
 
-export type EpRef = [no: number, title: string, sid: string];
+/** `label`: a main-story chapter's own episode name (序幕, 第1章, ...); events have none. */
+export type EpRef = [no: number, title: string, sid: string, label?: string];
 export interface EventInfo {
   id: number; name: string; unit: string; type: string; date: string; bundle: string; color?: string; jp?: boolean;
   /** Featured (event-card) character ids; absent in indexes built before 2026-11-06. */
@@ -11,7 +12,6 @@ export interface CharacterInfo { id: number; first: string; given: string; unit:
 
 export const EVENTS = index.events as unknown as EventInfo[];
 export const BUILT = index.built as string;
-export const eventById = new Map(EVENTS.map(e => [e.id, e]));
 export const CHARS = index.chars as CharacterInfo[];
 export const charById = new Map(CHARS.map(c => [c.id, c]));
 
@@ -23,6 +23,33 @@ export const UNITS: Record<string, [string, string]> = {
 export const unitOf = (u: string) => UNITS[u] ?? UNITS.none;
 export const UNIT_SHORT: Record<string, string> = {
   light_sound: 'L/n', idol: 'MMJ', street: 'VBS', theme_park: 'WxS', school_refusal: '25時', piapro: 'VS', none: '混活',
+};
+
+// Main-story chapters (spec 2026-12-06): event-shaped rows named after their unit. An id an event also uses is
+// dropped, matching the pipeline and the publish gate (scripts/pipeline/state.ts mainsOf).
+const EVENT_IDS = new Set(EVENTS.map(e => e.id));
+export const MAINS: EventInfo[] = ((index as { mains?: unknown[] }).mains as EventInfo[] | undefined ?? [])
+  .filter(m => !EVENT_IDS.has(m.id)).map(m => ({ ...m, name: unitOf(m.unit)[0] }));
+const MAIN_IDS = new Set(MAINS.map(m => m.id));
+export const isMain = (e: { id: number }) => MAIN_IDS.has(e.id);
+export const eventById = new Map([...EVENTS, ...MAINS].map(e => [e.id, e]));
+
+// VIRTUAL SINGER's chapter visits each unit's SEKAI four episodes at a time; the scenario id names the unit.
+const VS_WORLD: Record<string, string> = { leo: 'light_sound', mmj: 'idol', street: 'street', wonder: 'theme_park', nightcode: 'school_refusal' };
+/** The unit whose SEKAI a VIRTUAL SINGER main-story episode is set in, or null. */
+export const vsWorld = (sid: string): string | null => VS_WORLD[/^vs([a-z]+)_\d/.exec(sid)?.[1] ?? ''] ?? null;
+
+/** 「第 3 話」 for an event episode; a main-story episode's own name (「序幕」「第 3 章」, VS ones led by the unit). */
+export function epName(e: EventInfo, ep: EpRef): string {
+  if (!isMain(e)) return `第 ${ep[0]} 話`;
+  const label = (ep[3] || '').replace(/^第(\d+)章$/, '第 $1 章') || `第 ${ep[0]} 話`;
+  const world = vsWorld(ep[2]);
+  return world ? `${UNIT_SHORT[world]} ${label}` : label;
+}
+/** Episode name plus its title, without saying 「序幕」 twice. */
+export const epHeading = (e: EventInfo, ep: EpRef): string => {
+  const name = epName(e, ep);
+  return ep[1] && !name.endsWith(ep[1]) ? `${name} ${ep[1]}` : name;
 };
 
 // Box number = how many times the banner character (first event card, `chars[0]`) has headlined
@@ -44,6 +71,7 @@ export function boxNo(e: EventInfo): number | null {
   return e.unit === 'none' || e.type === 'world_bloom' || e.chars?.[0] == null ? null : (BOX.get(e.id) ?? null);
 }
 export function eventLabel(e: EventInfo): string {
+  if (isMain(e)) return '主線劇情';
   if (e.type === 'world_bloom') return 'World Link';
   if (e.unit === 'none') return '混活';
   const n = boxNo(e);
@@ -52,6 +80,7 @@ export function eventLabel(e: EventInfo): string {
 }
 /** What readers call the event: `繪名5箱`, or `混活 #63` / `World Link #180` when there is no box. */
 export function eventShort(e: EventInfo): string {
+  if (isMain(e)) return `${UNIT_SHORT[e.unit] ?? e.unit} 主線`;
   return boxNo(e) == null ? `${eventLabel(e)} #${e.id}` : eventLabel(e);
 }
 export function charsOf(e: EventInfo): CharacterInfo[] {

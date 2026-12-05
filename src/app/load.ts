@@ -16,7 +16,7 @@ const available = new WeakMap<Manifest, Set<string>>();
  * Whether at least one episode of the event is deployed. An empty episode list means the manifest failed to
  * load; the router then still tries every episode, so everything counts as readable rather than hidden.
  */
-export function isReadable(m: Manifest, e: { eps: [number, string, string][] }): boolean {
+export function isReadable(m: Manifest, e: { eps: readonly (readonly [number, string, string, ...unknown[]])[] }): boolean {
   if (!m.episodes.length) return true;
   let set = available.get(m);
   if (!set) available.set(m, set = new Set(m.episodes));

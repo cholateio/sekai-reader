@@ -75,6 +75,34 @@ class BuildRowsTest(unittest.TestCase):
         self.assertFalse(hasattr(bi, 'JP_TEXT_FROM'))
 
 
+def chapter(cid, bundle, eps):
+    return {'id': cid, 'chapterNo': 1, 'assetbundleName': bundle,
+            'episodes': [{'episodeNo': n, 'episodeNoLabel': lab, 'title': t, 'scenarioId': sid} for n, lab, t, sid in eps]}
+
+
+UNIT_STORIES = [
+    {'unit': 'piapro', 'seq': 1, 'chapters': [chapter(1, 'piapro-story-chapter', [(5, '第2章', 'y', 'vsleo_01_02'), (4, '第1章', 'x', 'vsleo_01_01')])]},
+    {'unit': 'light_sound', 'seq': 2, 'chapters': [chapter(5, 'light-sound-story-chapter', [(1, '序幕', '序幕', 'leo_01_00')])]},
+]
+CHARS = [{'id': 1, 'unit': 'light_sound'}, {'id': 21, 'unit': 'piapro'}, {'id': 2, 'unit': 'light_sound'}]
+
+
+class BuildMainsTest(unittest.TestCase):
+    def test_bands_first_vs_last_with_labels_and_members(self):
+        rows = bi.build_mains(UNIT_STORIES, CHARS)
+        self.assertEqual([(r['id'], r['unit']) for r in rows], [(9005, 'light_sound'), (9001, 'piapro')])
+        self.assertEqual(rows[0]['eps'], [[1, '序幕', 'leo_01_00', '序幕']])
+        self.assertEqual(rows[1]['eps'][0], [4, 'x', 'vsleo_01_01', '第1章'])
+        self.assertEqual(rows[0]['chars'], [1, 2])
+        self.assertEqual(rows[1]['chars'], [21])
+        self.assertEqual((rows[0]['type'], rows[0]['closed'], rows[0]['bundle']), ('main', None, 'light-sound-story-chapter'))
+
+    def test_rejects_a_bundle_that_is_not_a_plain_path_segment(self):
+        bad = [{'unit': 'idol', 'seq': 3, 'chapters': [chapter(3, '../x', [(1, '序幕', 'a', 'mmj_01_00')])]}]
+        with self.assertRaises(ValueError):
+            bi.build_mains(bad, CHARS)
+
+
 class BuildChibiTest(unittest.TestCase):
     C2D = [{'id': 1, 'characterType': 'game_character', 'characterId': 1},
            {'id': 2, 'characterType': 'game_character', 'characterId': 21, 'isEnabledFlipDisplay': False},
@@ -132,7 +160,7 @@ class BuildChibiTest(unittest.TestCase):
         full = [{'id': c, 'characterType': 'game_character', 'characterId': c} for c in range(1, 27)]
         rows = [self.row(c, f'v2_{c:02d}c_school01', f'v2_sd_{c:02d}c_school') for c in range(1, 27)]
         extra = self.row(1, 'v2_01c_casual', 'v2_sd_01c_casual')
-        tables = {'events': [], 'eventStories': [], 'gameCharacters': [], 'gameCharacterUnits': [], 'eventCards': [], 'cards': []}
+        tables = {'events': [], 'eventStories': [], 'gameCharacters': [], 'gameCharacterUnits': [], 'eventCards': [], 'cards': [], 'unitStories': []}
         with tempfile.TemporaryDirectory() as d:
             cat = os.path.join(d, 'chibi.json')
             def run(costumes, c2d):

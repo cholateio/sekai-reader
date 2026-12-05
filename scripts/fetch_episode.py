@@ -17,6 +17,8 @@ A Japanese first episode (kana ratio > 0.05) reports jp and keeps no script.
 A background the mirror lacks (404) is recorded as bg/<id>.missing and the episode is still built.
 --event and SID refuse, before any request, an event whose TC close time (`closed` in the index) is missing or
 still ahead: the official fan-work guideline bans posting full episodes of an ongoing event (AGENTS.md).
+Main-story chapters (`mains` in the index, spec 2026-12-06, owner-approved) are fetched the same way under
+scenario/unitstory/; the guideline allows main stories, so they have no close time to wait for.
 --banners (spec 2026-11-07, owner-approved): the home banner only, at most 4 events, one request per mirror each, 5 s apart,
 and only events the pipeline state (--state) lists with assets done and no banner record.
 --chibis (spec 2026-11-18, owner-approved): Spine chibis, at most 4 sets (atlas + texture, two requests each)
@@ -74,9 +76,14 @@ class Fetcher:
         return True
 
 
-def scenario_urls(bundle, sid):
+MAIN_BUNDLE_RE = re.compile(r'^[a-z0-9-]+$')
+
+
+def scenario_urls(bundle, sid, main=False):
     """Primary first: sekai.best's TC assets stopped updating after event 180 (owner, 2026-12-05)."""
-    path = 'event_story/%s/scenario/%s' % (bundle, sid)
+    if main and not MAIN_BUNDLE_RE.match(bundle):
+        raise ValueError('invalid main-story bundle: %r' % bundle)
+    path = ('scenario/unitstory/%s/%s' if main else 'event_story/%s/scenario/%s') % (bundle, sid)
     return ['%s/sekai-tw-assets/%s.json' % (MOE, path), '%s/sekai-tc-assets/%s.asset' % (BASE, path)]
 
 
@@ -122,11 +129,28 @@ def is_closed(event, now):
         return False
 
 
+def _stories(index):
+    """Index rows with whether each is a main-story chapter; membership in `mains` decides, not a field of the row."""
+    return [(e, False) for e in index['events']] + [(e, True) for e in index.get('mains') or []]
+
+
+def find_story(index, story_id):
+    hits = [x for x in _stories(index) if x[0]['id'] == story_id]
+    if len(hits) != 1:
+        raise KeyError(story_id)
+    return hits[0]
+
+
+def story_of_sid(index, sid):
+    """(row, is_main) of the story listing this episode, or None."""
+    return next((x for x in _stories(index) if any(ep[2] == sid for ep in x[0]['eps'])), None)
+
+
 def find_bundle(index, sid):
-    for ev in index['events']:
-        if any(ep[2] == sid for ep in ev['eps']):
-            return ev['bundle']
-    raise KeyError(sid)
+    found = story_of_sid(index, sid)
+    if found is None:
+        raise KeyError(sid)
+    return found[0]['bundle']
 
 
 def backgrounds(asset):
@@ -323,14 +347,14 @@ def _purge(out, sids):
     return removed
 
 
-def run_event(event, index, out, fetcher):
+def run_event(event, index, out, fetcher, main=False):
     sids = _sids(event)
     start = fetcher.count
     result = lambda status, done: {'status': status, 'requests': fetcher.count - start, 'sids': done}
     existed = {sid for sid in sids if os.path.exists(os.path.join(out, sid + '.asset'))}
     done = []
     for sid in sids:
-        v = _checked_script(fetcher, scenario_urls(event['bundle'], sid), out, sid)
+        v = _checked_script(fetcher, scenario_urls(event['bundle'], sid, main), out, sid)
         if v in ('jp', 'invalid'):
             removed = sorted(set(_purge(out, sids)) | ({sid + '.asset'} if sid in existed else set()))
             r = result('jp' if v == 'jp' else 'error', [])
@@ -470,7 +494,10 @@ def run_chibis(names, out, fetcher, skel=True):
 def run(sid, index, out, fetcher):
     if not SID_RE.match(sid):
         raise ValueError('invalid sid: %r' % sid)
-    v = _checked_script(fetcher, scenario_urls(find_bundle(index, sid), sid), out, sid)
+    found = story_of_sid(index, sid)
+    if found is None:
+        raise KeyError(sid)
+    v = _checked_script(fetcher, scenario_urls(found[0]['bundle'], sid, found[1]), out, sid)
     if v != 'ok':
         return v
     if not _episode_assets(_load(os.path.join(out, sid + '.asset')), index, out, fetcher):
@@ -501,9 +528,9 @@ def main(argv=None, opener=None, sleep=time.sleep, log=print, max_requests=40, n
     if args.event is not None:
         return _main_event(args, opener, sleep, log, max_requests, now)
     index = _load(args.index)
-    event = next((e for e in index['events'] if any(ep[2] == args.sid for ep in e['eps'])), None)
-    if event is not None and not is_closed(event, now):
-        print('event %d has not closed on the TC server yet; not fetching %s' % (event['id'], args.sid))
+    found = story_of_sid(index, args.sid)
+    if found is not None and not found[1] and not is_closed(found[0], now):
+        print('event %d has not closed on the TC server yet; not fetching %s' % (found[0]['id'], args.sid))
         return 1
     fetcher = Fetcher(opener or urllib.request.urlopen, max_requests=max_requests, sleep=sleep, log=log)
     status = run(args.sid, index, args.out, fetcher)
@@ -515,10 +542,10 @@ def _main_event(args, opener, sleep, log, max_requests, now):
     fetcher = Fetcher(opener or urllib.request.urlopen, max_requests=max_requests, sleep=sleep, log=log)
     try:
         index = _load(args.index)
-        event = next(e for e in index['events'] if e['id'] == args.event)
-        if not is_closed(event, now):
+        event, main = find_story(index, args.event)
+        if not main and not is_closed(event, now):
             raise ValueError('event %d has not closed on the TC server yet' % event['id'])
-        r = run_event(event, index, args.out, fetcher)
+        r = run_event(event, index, args.out, fetcher, main)
     except Exception as e:  # noqa: BLE001 - reported to the pipeline as a JSON line
         print(json.dumps({'status': 'error', 'requests': fetcher.count, 'sids': [], 'error': '%s: %s' % (type(e).__name__, e)}))
         return 1

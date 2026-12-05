@@ -56,7 +56,15 @@ export interface IndexEvent {
    *  posting full episodes of an ongoing event. Null or absent counts as still running. */
   closed?: string | null;
 }
-export interface IndexFile { events: IndexEvent[]; built: string }
+/** mains: the units' main-story chapters (spec 2026-12-06), same row shape; the official guideline allows posting
+ *  main stories, so they have no close time to wait for. Membership in this list decides that, not a row field. */
+export interface IndexFile { events: IndexEvent[]; mains?: IndexEvent[]; built: string }
+
+/** Main-story chapters whose id no event uses (an id in both lists is ambiguous and stays an event). */
+export function mainsOf(index: IndexFile): IndexEvent[] {
+  const ids = new Set(index.events.map(e => e.id));
+  return (index.mains ?? []).filter(m => !ids.has(m.id));
+}
 export type FetchStatus = 'done' | 'partial' | 'jp' | 'missing' | 'error';
 
 export const MAX_FAILURES = 3;
@@ -91,7 +99,7 @@ export function seedState(index: IndexFile, existingBoards: string[], now: Date)
 
 export function syncIndex(s: PipelineState, index: IndexFile, _now: Date): number[] {
   const added: number[] = [];
-  for (const e of index.events) {
+  for (const e of [...index.events, ...mainsOf(index)]) {
     if (s.events[String(e.id)]) continue;
     s.events[String(e.id)] = newEvent(e, 'new', new Set());
     added.push(e.id);
@@ -119,20 +127,22 @@ function recheckDue(ev: IndexEvent, st: EventState, now: Date): boolean {
   if (!st.jpCheckedAt) return true;
   const today = dayNo(dayOf(now));
   const since = today - dayNo(st.jpCheckedAt);
-  const sinceClose = today - dayNo(ev.closed as string);
+  // A main-story chapter has no close time: weekly.
+  if (typeof ev.closed !== 'string') return since >= RECHECK_WEEKLY_GAP_DAYS;
+  const sinceClose = today - dayNo(ev.closed);
   return since >= (sinceClose < RECHECK_DAILY_DAYS ? 1 : RECHECK_WEEKLY_GAP_DAYS);
 }
 
-/** Only events that have closed are eligible, whatever the reason (forced included). */
-export function pickEvent(
-  s: PipelineState, index: IndexFile, o: { backfill: boolean; now: Date; forced?: number },
-): { id: number; reason: 'forced' | 'new' | 'resume' | 'jp-recheck' | 'backfill' } | null {
-  if (o.forced !== undefined) {
-    const e = s.events[String(o.forced)];
-    const ev = index.events.find(x => x.id === o.forced);
-    return e && ev && isClosed(ev, o.now) && e.assets !== 'done' ? { id: o.forced, reason: 'forced' } : null;
-  }
-  const ordered = byNewest(index).filter(e => isClosed(e, o.now)).map(e => ({ ev: e, id: e.id, st: s.events[String(e.id)] })).filter(x => x.st);
+/** Closed events newest first, then the main-story chapters in index order. */
+function eligible(index: IndexFile, now: Date): IndexEvent[] {
+  return [...byNewest(index).filter(e => isClosed(e, now)), ...mainsOf(index)];
+}
+
+type Pick = { id: number; reason: 'forced' | 'new' | 'resume' | 'jp-recheck' | 'backfill' };
+
+/** The queue's rules over one list: new, then a partial fetch to resume, then a due recheck, then backfill. */
+function pickFrom(s: PipelineState, rows: IndexEvent[], o: { backfill: boolean; now: Date }): Pick | null {
+  const ordered = rows.map(e => ({ ev: e, id: e.id, st: s.events[String(e.id)] })).filter(x => x.st);
   const fresh = (st: EventState) => st.assets === 'pending' && st.failures < MAX_FAILURES;
   const pick = ordered.find(x => x.st.kind === 'new' && fresh(x.st));
   if (pick) return { id: pick.id, reason: 'new' };
@@ -143,6 +153,20 @@ export function pickEvent(
   if (!o.backfill) return null;
   const old = ordered.find(x => x.st.kind === 'old' && fresh(x.st));
   return old ? { id: old.id, reason: 'backfill' } : null;
+}
+
+/** Only events that have closed are eligible, whatever the reason (forced included); main-story chapters always are.
+ *  Events are picked first under every rule; a main-story chapter only when no closed event has a fetch due this run
+ *  (spec 2026-12-06, AGENTS.md). */
+export function pickEvent(
+  s: PipelineState, index: IndexFile, o: { backfill: boolean; now: Date; forced?: number },
+): Pick | null {
+  if (o.forced !== undefined) {
+    const e = s.events[String(o.forced)];
+    const ev = eligible(index, o.now).find(x => x.id === o.forced);
+    return e && ev && e.assets !== 'done' ? { id: o.forced, reason: 'forced' } : null;
+  }
+  return pickFrom(s, byNewest(index).filter(e => isClosed(e, o.now)), o) ?? pickFrom(s, mainsOf(index), o);
 }
 
 /** Callers pass done/partial only after every fetched episode built; a build failure is passed as error.
@@ -213,7 +237,7 @@ export function authorizeDirect(s: PipelineState, index: IndexFile, o: { eventId
 
 export function dueEpisodes(s: PipelineState, index: IndexFile): { eventId: number; sid: string }[] {
   const out: { eventId: number; sid: string }[] = [];
-  for (const e of byNewest(index)) {
+  for (const e of [...byNewest(index), ...mainsOf(index)]) {
     const st = s.events[String(e.id)];
     if (!st || st.assets !== 'done') continue;
     for (const [, , sid] of [...e.eps].sort((a, b) => a[0] - b[0])) if (st.eps[sid]?.s === 'none') out.push({ eventId: e.id, sid });

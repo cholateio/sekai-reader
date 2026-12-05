@@ -82,6 +82,7 @@ Cloudflare Worker `sekai-reader-cron`（`worker/`）每小時 :23 呼叫 GitHub 
 ## 容易忘的事
 
 - 只有已在台服結束的活動（目錄裡的 `closed`）才會被抓取和發布；官方二創規範禁止公開進行中活動的完整劇情。抓取腳本、排程和建置關卡三處都會擋。
+- 主線劇情（目錄裡的 `mains`，id 是 9000＋章節 id）不受這條限制，官方規範允許公開主線；產線只在沒有已結束的新活動要抓時才抓主線，一次一個章節（`docs/specs/2026-12-06-unit-story-design.md`）。手動補抓：`gh workflow run pipeline.yml -f event=9005`。
 - 不要手動上傳既有的 `dist/`，也不要開 Cloudflare Pages 的 Git 整合；部署只由產線在建置後立刻執行。`dist/` 含遊戲素材，絕不提交。
 - 對素材鏡像站（storage.pjsk.moe、storage.sekai.best）的請求只能走 `scripts/fetch_episode.py`，一輪一期活動，不要寫迴圈掃描（規則全文在 `AGENTS.md` 的 Constraints）。
 - 劇本和活動橫幅先向 storage.pjsk.moe（Moesekai）要，失敗才向 storage.sekai.best 要；背景、角色圖和小人只向 storage.sekai.best 要。2026-12 起 sekai.best 的繁中素材停在 180 期，若哪天 pjsk.moe 也停了，症狀一樣是新活動一直卡在 `jp` 或 `missing`（見 `docs/specs/2026-12-05-tw-mirror-design.md`）。

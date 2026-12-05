@@ -63,3 +63,17 @@ test('Vite 建置關卡：只在 build 套用；有不能公開的檔案就在 b
   put(dir, 'public/episodes/event_184_01.json', ep('event_184_01'));
   expect(() => (gate.buildStart as (this: typeof ctx) => void).call(ctx)).toThrow(/event_184_01/);
 });
+
+test('部署前檢查：主線章節（mains）的話不必等結束時間；只是自稱 main 的活動照樣擋', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pub-'));
+  const withMains: IndexFile = {
+    ...index,
+    events: [...index.events, { id: 186, name: 'fake', date: '2026-11-11', bundle: 'b186', eps: [[1, 't', 'event_186_01']], closed: null }],
+    mains: [{ id: 9005, name: '', date: '', bundle: 'light-sound-story-chapter', eps: [[1, '序幕', 'leo_01_00']], closed: null }],
+  };
+  for (const sid of ['leo_01_00', 'event_186_01']) put(dir, `episodes/${sid}.json`, ep(sid));
+  expect(unpublishable(dir, withMains, new Date('2026-01-01T00:00:00Z'))).toEqual(['episodes/event_186_01.json']);
+  // A main-story id that an event also uses is ambiguous: its episodes fall back to the event rule.
+  const clash: IndexFile = { ...withMains, mains: [{ ...withMains.mains![0], id: 185 }] };
+  expect(unpublishable(dir, clash, new Date('2026-01-01T00:00:00Z'))).toEqual(['episodes/event_186_01.json', 'episodes/leo_01_00.json']);
+});

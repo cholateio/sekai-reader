@@ -10,14 +10,19 @@ import { prefs } from '../storage';
 import { navLink, pageSignal, siteHeader } from './common';
 
 export interface ReaderCtx {
+  /** Episode name and title, e.g. 「第 3 話 標題」. */
   title: string;
+  /** Episode name alone (「第 3 話」, 「序幕」, 「第 3 章」) for the end mark; defaults to the title's 「第 N 話」. */
+  name?: string;
+  /** A main-story chapter (spec 2026-12-06): its list is 「主線的話數列表」. */
+  main?: boolean;
   sub: string;
   back: string;
   manifest: Manifest;
   /** Neighbouring episodes in the same event; href (a complete `#…`) is null when not available yet.
    *  Only `next` is shown (end of the page); the drawer has no episode stepping (owner, 2026-11-08). */
-  prev?: { no: number; title: string; href: string | null } | null;
-  next: { no: number; title: string; href: string | null } | null;
+  prev?: { no: number; name?: string; title: string; href: string | null } | null;
+  next: { no: number; name?: string; title: string; href: string | null } | null;
   /** Unit easter egg for the comic; null/undefined for mixed events. */
   unit?: UnitFlavor | null;
 }
@@ -52,23 +57,24 @@ export function viewReader(ep: Episode, board: Storyboard, ctx: ReaderCtx): HTML
       applyPrefs();
     },
   }, h('span', {}, '黑白'), h('i', { class: 'switch', 'aria-hidden': 'true' }));
+  const list = ctx.main ? '主線的話數列表' : '這期的話數列表';
   const header = siteHeader({
     title: ctx.title, sub: ctx.sub, progress: true,
-    items: [navLink(ctx.back, '這期的話數列表')],
+    items: [navLink(ctx.back, list)],
     settings: [bwBtn],
   });
 
   // End of the episode: a 「完」 mark, then the next episode as one full-width row (or why there is none).
   const n = ctx.next;
-  const nextRow = !n ? h('p', { class: 'end-last' }, '這期活動讀完了')
+  const nextRow = !n ? h('p', { class: 'end-last' }, ctx.main ? '這段主線讀完了' : '這期活動讀完了')
     : h(n.href ? 'a' : 'div', { class: n.href ? 'end-next' : 'end-next na', href: n.href },
-      h('small', {}, n.href ? `下一話 · 第 ${n.no} 話` : `下一話 · 第 ${n.no} 話 · 尚未提供`),
+      h('small', {}, `下一話 · ${n.name ?? `第 ${n.no} 話`}${n.href ? '' : ' · 尚未提供'}`),
       h('span', { class: 'end-title' }, n.title),
       n.href ? h('i', { class: 'end-arrow', 'aria-hidden': 'true' }, '→') : null);
   const end = h('nav', { class: 'end', 'aria-label': '這話結束' },
-    h('p', { class: 'end-mark' }, `${/^第 \d+ 話/.exec(ctx.title)?.[0] ?? '本話'} 完`),
+    h('p', { class: 'end-mark' }, `${ctx.name ?? /^第 \d+ 話/.exec(ctx.title)?.[0] ?? '本話'} 完`),
     nextRow,
-    h('a', { class: 'end-back', href: ctx.back }, '回到這期的話數列表'));
+    h('a', { class: 'end-back', href: ctx.back }, `回到${list}`));
 
   return [...header, body, end];
 }

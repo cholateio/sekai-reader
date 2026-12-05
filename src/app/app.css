@@ -61,6 +61,10 @@ a { color: var(--ink); }
 .site-header .menu[aria-expanded="true"] { background: var(--sunk); }
 .site-header .progress { position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; }
 .lib-sub { margin: 10px 0 0; font-family: var(--font-mono); font-size: 12px; }
+/* 活動｜主線 (spec 2026-12-06): two plain links, the current one underlined. */
+.tabs { display: flex; gap: 22px; margin-top: 8px; border-bottom: 1px solid var(--line); }
+.tab { display: inline-flex; align-items: center; min-height: 44px; margin-bottom: -1px; border-bottom: 2px solid transparent; color: var(--muted); text-decoration: none; font-size: 15px; }
+.tab[aria-current="page"] { color: var(--ink); border-bottom-color: var(--ink); }
 .iconbtn {
   border: 1px solid var(--line); background: var(--surface); border-radius: 10px; flex: none;
   min-width: 40px; height: 40px; padding: 0 10px; display: inline-flex; align-items: center; justify-content: center;
@@ -136,6 +140,8 @@ a.ev { color: inherit; text-decoration: none; }
 .ep .t { font-size: 15px; line-height: 1.5; font-weight: 400; overflow-wrap: anywhere;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .ep.na .t { color: var(--muted); font-weight: 400; }
+/* VIRTUAL SINGER's main story, one list per unit SEKAI. */
+.eps-group { margin: 26px 0 0; font-size: 13px; font-weight: 400; color: var(--muted); }
 
 .evnav { margin-top: 36px; display: grid; grid-template-columns: 1fr 1fr; }
 .evnav > * { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 14px 0; min-height: 64px; }

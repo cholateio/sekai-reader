@@ -1,5 +1,5 @@
 import { h } from '../../render/dom';
-import { charsOf, eventById, eventLabel, neighbours, unitOf, type EventInfo } from '../catalog';
+import { charsOf, eventById, eventLabel, isMain, neighbours, unitOf, vsWorld, type EpRef, type EventInfo } from '../catalog';
 import { bannerUrl, isReadable, type Manifest } from '../load';
 import { libraryLink, navLink, siteFooter, siteHeader, viewMissing } from './common';
 
@@ -18,6 +18,7 @@ export function castRow(e: EventInfo): HTMLElement | null {
 export function viewEvent(id: number, manifest: Manifest): HTMLElement[] {
   const e = eventById.get(id);
   if (!e) return viewMissing('找不到這期活動，回到活動列表重新選擇。');
+  if (isMain(e)) return viewMainStory(e, manifest);
   const available = new Set(manifest.episodes);
   const readable = e.eps.filter(x => available.has(x[2]));
   // A readable episode is one link covering the whole cell (long-press / new tab); unavailable cells stay inert
@@ -62,6 +63,44 @@ export function viewEvent(id: number, manifest: Manifest): HTMLElement[] {
       status ? h('p', { class: 'evstatus' }, status) : null),
     eps,
     h('nav', { class: 'evnav', 'aria-label': '相鄰活動' }, evLink(prev, '上一期', 'prev'), evLink(next, '下一期', 'next')),
+    siteFooter(),
+  ];
+}
+
+/** The number column of a main-story episode: 序 for the prologue, the chapter number otherwise. */
+const chapterMark = (ep: EpRef): string => (ep[3] === '序幕' ? '序' : /^第(\d+)章$/.exec(ep[3] ?? '')?.[1] ?? String(ep[0]));
+
+/** A main-story chapter (spec 2026-12-06): the event page's layout without dates, banner or neighbours. VIRTUAL
+ *  SINGER's episodes are listed per unit SEKAI, four each, under the unit's name. */
+function viewMainStory(e: EventInfo, manifest: Manifest): HTMLElement[] {
+  const available = new Set(manifest.episodes);
+  const readable = e.eps.filter(x => available.has(x[2]));
+  const list = (eps: EpRef[]) => h('ol', { class: 'eps' }, eps.map(ep => {
+    const ok = available.has(ep[2]);
+    return h('li', {}, h(ok ? 'a' : 'div', { class: ok ? 'ep' : 'ep na', href: ok ? `#read-${e.id}-${ep[0]}` : null },
+      h('span', { class: 'no' }, chapterMark(ep)),
+      h('span', { class: 't' }, ep[1])));
+  }));
+  const groups: [string | null, EpRef[]][] = [];
+  for (const ep of e.eps) {
+    const world = vsWorld(ep[2]);
+    if (groups.at(-1)?.[0] !== world) groups.push([world, []]);
+    groups.at(-1)![1].push(ep);
+  }
+  const [unitName, unitColor] = unitOf(e.unit);
+  const status = readable.length === e.eps.length ? null
+    : readable.length ? `可讀 ${readable.length}/${e.eps.length} 話，其餘尚未提供。` : '這段主線的漫畫尚未提供，先列出各話標題。';
+  return [
+    ...siteHeader({ title: '主線劇情', sub: unitName }),
+    libraryLink('back-link', '← 主線劇情', 'main'),
+    h('section', { class: 'evhead', style: `--tone:${e.color || unitColor}` },
+      h('p', { class: 'evunit' }, '主線劇情'),
+      h('h1', { class: 'evtitle' }, e.name),
+      h('p', { class: 'evmeta' }, h('span', {}, `${e.eps.length} 話`)),
+      castRow(e),
+      status ? h('p', { class: 'evstatus' }, status) : null),
+    ...groups.flatMap(([world, eps]) => [world ? h('h2', { class: 'eps-group' }, unitOf(world)[0]) : null, list(eps)])
+      .filter((x): x is HTMLElement => !!x),
     siteFooter(),
   ];
 }

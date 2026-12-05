@@ -404,3 +404,71 @@ test('recordChibiLane：整輪失敗三次停用通道，中間成功一次就�
   expect(chibiDue(s, names, '2026-12-01')).toBe(false);
   expect(chibiLane(s, names, '2026-12-01')).toEqual([]);
 });
+
+const main = (id: number, n = 2): IndexEvent => ({
+  id, name: '', date: '', bundle: 'light-sound-story-chapter', closed: null,
+  eps: Array.from({ length: n }, (_, i) => [i + 1, `t${i + 1}`, `leo_01_0${i}`] as [number, string, string]),
+});
+
+test('主線章節：同步成 new、不必等結束時間，但永遠排在已結束的新活動之後', () => {
+  const idx: IndexFile = { ...index(ev(174, '2026-10-20'), ...base.events), mains: [main(9005)] };
+  const s = seeded();
+  expect(syncIndex(s, idx, NOW)).toEqual([174, 9005]);
+  expect(s.events['9005']).toMatchObject({ kind: 'new', assets: 'pending' });
+  expect(pickEvent(s, idx, { backfill: false, now: NOW })).toEqual({ id: 174, reason: 'new' });
+  recordFetch(s, 174, { status: 'done', sids: [] }, NOW);
+  expect(pickEvent(s, idx, { backfill: false, now: NOW })).toEqual({ id: 9005, reason: 'new' });
+  // An event that has not closed yet does not hold the main story back.
+  const running: IndexFile = { ...idx, events: [{ ...ev(175, '2026-11-01'), closed: '2026-12-31T00:00:00Z' }, ...idx.events] };
+  syncIndex(s, running, NOW);
+  expect(pickEvent(s, running, { backfill: false, now: NOW })).toEqual({ id: 9005, reason: 'new' });
+  expect(pickEvent(s, idx, { backfill: false, now: NOW, forced: 9005 })).toEqual({ id: 9005, reason: 'forced' });
+});
+
+test('主線章節：抓完後分鏡排在活動之後；沒有結束時間的重查改為每週', () => {
+  const idx: IndexFile = { ...index(ev(174, '2026-10-20')), mains: [main(9005)] };
+  const s = seedState({ ...idx, mains: [] }, [], NOW);
+  syncIndex(s, idx, NOW);
+  s.events['174'].kind = 'new';
+  recordFetch(s, 174, { status: 'done', sids: [] }, NOW);
+  recordFetch(s, 9005, { status: 'done', sids: [] }, NOW);
+  expect(dueEpisodes(s, idx).map(x => x.sid)).toEqual(['event_174_01', 'event_174_02', 'leo_01_00', 'leo_01_01']);
+  const t = new Date('2026-11-10T10:00:00Z');
+  const s2 = seedState({ ...idx, mains: [] }, [], NOW);
+  syncIndex(s2, idx, NOW);
+  s2.events['174'].assets = 'done';
+  recordFetch(s2, 9005, { status: 'missing' }, NOW);
+  expect(pickEvent(s2, idx, { backfill: false, now: t })).toBeNull();
+  expect(pickEvent(s2, idx, { backfill: false, now: new Date('2026-11-11T10:00:00Z') })).toEqual({ id: 9005, reason: 'jp-recheck' });
+});
+
+test('主線章節：橫幅通道不處理；和活動同 id 的主線不算主線', () => {
+  const idx: IndexFile = { ...index(ev(174, '2026-10-20')), mains: [main(9005), main(174)] };
+  const s = seedState({ ...idx, mains: [] }, [], NOW);
+  expect(syncIndex(s, idx, NOW)).toEqual([9005]);
+  recordFetch(s, 9005, { status: 'done', sids: [] }, NOW);
+  expect(bannerLane(s, idx)).toEqual([]);
+});
+
+test('主線章節不插隊：已結束活動要續抓、到期重查或補抓舊期時，都先處理活動', () => {
+  const idx: IndexFile = { ...index(ev(174, '2026-10-20'), ...base.events), mains: [main(9005)] };
+  const fresh = () => { const s = seeded(); syncIndex(s, idx, NOW); for (const k of ['171', '172', '173']) s.events[k].assets = 'done'; return s; };
+  // Resume: an event stopped by the budget.
+  let s = fresh();
+  recordFetch(s, 174, { status: 'partial' }, NOW);
+  s.events['174'].kind = 'old';
+  expect(pickEvent(s, idx, { backfill: false, now: NOW })).toEqual({ id: 174, reason: 'resume' });
+  // A due recheck of a Japanese or missing event.
+  s = fresh();
+  recordFetch(s, 174, { status: 'missing' }, new Date('2026-11-01T10:00:00Z'));
+  expect(pickEvent(s, idx, { backfill: false, now: NOW })).toEqual({ id: 174, reason: 'jp-recheck' });
+  // Recheck not due yet: nothing of the events' is waiting, so the main story goes.
+  recordFetch(s, 174, { status: 'missing' }, NOW);
+  expect(pickEvent(s, idx, { backfill: false, now: NOW })).toEqual({ id: 9005, reason: 'new' });
+  // Backfill of an old event, when switched on.
+  s = fresh();
+  s.events['174'].assets = 'done';
+  s.events['171'].assets = 'pending';
+  expect(pickEvent(s, idx, { backfill: true, now: NOW })).toEqual({ id: 171, reason: 'backfill' });
+  expect(pickEvent(s, idx, { backfill: false, now: NOW })).toEqual({ id: 9005, reason: 'new' });
+});

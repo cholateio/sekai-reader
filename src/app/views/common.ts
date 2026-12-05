@@ -1,5 +1,5 @@
 import { h } from '../../render/dom';
-import { eventById, eventShort } from '../catalog';
+import { epName, eventById, eventShort, isMain, type EventInfo } from '../catalog';
 import { recentList } from '../recent';
 import { darkToggle } from '../theme';
 
@@ -17,12 +17,13 @@ export function openedFrom(): string {
  * history instead, so the library comes back with its filters and scroll position (saved in that entry).
  * Modified clicks (new tab/window) keep the real link.
  */
-export function libraryLink(cls: string, text: string): HTMLElement {
+export function libraryLink(cls: string, text: string, tab: 'library' | 'main' = 'library'): HTMLElement {
   return h('a', {
-    class: cls, href: '#library',
+    class: cls, href: `#${tab}`,
     onclick: (e: MouseEvent) => {
       if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-      if (/^library(\?|$)/.test(openedFrom())) { e.preventDefault(); history.back(); }
+      const from = openedFrom();
+      if (tab === 'main' ? from === 'main' : /^library(\?|$)/.test(from)) { e.preventDefault(); history.back(); }
     },
   }, text);
 }
@@ -46,7 +47,8 @@ function recentSection(): HTMLElement[] {
   // Readers remember 「繪名5箱」, not event or episode titles; no progress figures (owner, 2026-11-07).
   return [h('p', { class: 'drawer-label' }, '最近閱讀'), ...items.map(r => {
     const ev = eventById.get(r.id);
-    return navLink(`#read-${r.id}-${r.no}`, `${ev ? eventShort(ev) : `第 ${r.id} 期`} 第 ${r.no} 話`);
+    const ep = ev?.eps.find(x => x[0] === r.no);
+    return navLink(`#read-${r.id}-${r.no}`, ev && ep ? `${eventShort(ev)} ${epName(ev, ep)}` : `${ev ? eventShort(ev) : `第 ${r.id} 期`} 第 ${r.no} 話`);
   })];
 }
 
@@ -108,13 +110,16 @@ export function siteFooter(): HTMLElement {
   return h('footer', { class: 'site-footer' }, '本站為非官方粉絲專案，遊戲內容著作權屬 SEGA、Colorful Palette、Crypton。');
 }
 
-export function viewMissing(message: string, back?: string): HTMLElement[] {
-  const items = back ? [navLink(back, '這期的話數列表')] : [];
+/** The episode list a story's pages link back to: 「這期的話數列表」, or 「主線的話數列表」 for a main-story chapter. */
+export const listLabel = (e: EventInfo | undefined): string => (e && isMain(e) ? '主線的話數列表' : '這期的話數列表');
+
+export function viewMissing(message: string, back?: string, backLabel = '這期的話數列表'): HTMLElement[] {
+  const items = back ? [navLink(back, backLabel)] : [];
   return [
     ...siteHeader({ items }),
     h('p', { class: 'empty' }, message),
     h('p', { class: 'missing-actions' },
-      back ? h('a', { class: 'btn', href: back }, '回到這期的話數列表') : null,
+      back ? h('a', { class: 'btn', href: back }, `回到${backLabel}`) : null,
       libraryLink('btn', '回到活動目錄')),
   ];
 }

@@ -1,7 +1,7 @@
 """Build the Taiwan-server event index used by the reader.
 
-Downloads six master DB tables from Sekai-World's TC diff repo and writes a compact
-index: started events (newest first), their episodes, banner colour, featured characters
+Downloads seven master DB tables from Sekai-World's TC diff repo and writes a compact
+index: started events (newest first), their episodes, the units' main-story chapters (`mains`), banner colour, featured characters
 (from the event's cards) and character colours. Events the master data leaves untagged
 (`unit: "none"`, everything before #37) get their unit from the cards.
 
@@ -94,6 +94,39 @@ def build_rows(events, stories, units, now_ms, jp_ids, event_chars, chars=()):
     return rows
 
 
+# Main-story chapters share the events' row shape and id space: 9000 + the chapter id (spec 2026-12-06).
+MAIN_ID_BASE = 9000
+MAIN_BUNDLE_RE = re.compile(r'^[a-z0-9-]+$')
+
+
+def build_mains(unit_stories, chars):
+    """One row per unit-story chapter (the units' main stories), five bands in game order, VIRTUAL SINGER last.
+    `eps` rows carry the game's chapter label (序幕, 第1章, ...) as a fourth field; `chars` are the unit's members."""
+    members = {}
+    for c in chars:
+        members.setdefault(c["unit"], []).append(c["id"])
+    rows = []
+    for u in sorted(unit_stories, key=lambda u: (u["unit"] == "piapro", u.get("seq", 0))):
+        for c in sorted(u["chapters"], key=lambda c: c["chapterNo"]):
+            if not MAIN_BUNDLE_RE.match(c["assetbundleName"]):
+                raise ValueError("bad main-story bundle %r" % c["assetbundleName"])
+            rows.append({
+                "id": MAIN_ID_BASE + c["id"],
+                "name": "",
+                "unit": u["unit"],
+                "type": "main",
+                "date": "",
+                "closed": None,
+                "bundle": c["assetbundleName"],
+                "color": None,
+                "jp": False,
+                "chars": sorted(members.get(u["unit"], [])),
+                "eps": [[x["episodeNo"], x["title"], x["scenarioId"], x.get("episodeNoLabel") or ""]
+                        for x in sorted(c["episodes"], key=lambda x: x["episodeNo"])],
+            })
+    return rows
+
+
 # Only the 26 game characters' own v2 chibis: collab characters, mobs and staff have other name shapes.
 CHIBI_RE = re.compile(r'^v2_sd_(\d{2})[a-z]+_[a-z0-9_]+$')
 # Game characters 1-26 all have v2 chibis; fewer means truncated master data (kept in step with src/scenario/chibi.ts).
@@ -178,10 +211,16 @@ def main(argv=None):
         char_rows.append({"id": c["id"], "first": c.get("firstName", ""), "given": c.get("givenName", ""),
                           "unit": c["unit"], "color": u["colorCode"] if u else "#888888"})
 
-    data = {"events": rows, "chars": char_rows, "built": time.strftime("%Y-%m-%d")}
+    if any(r["id"] >= MAIN_ID_BASE for r in rows):
+        raise SystemExit("event ids reached %d, the main-story id range; move MAIN_ID_BASE" % MAIN_ID_BASE)
+    mains = build_mains(get("unitStories"), chars)
+    for m in mains:
+        m["jp"] = m["id"] in jp_ids_from_state(state)
+
+    data = {"events": rows, "mains": mains, "chars": char_rows, "built": time.strftime("%Y-%m-%d")}
     with open(out, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
-    print(f"{len(rows)} events, {sum(len(r['eps']) for r in rows)} episodes -> {out}")
+    print(f"{len(rows)} events, {sum(len(r['eps']) for r in rows)} episodes, {len(mains)} main-story chapters -> {out}")
 
     chibi = build_chibi(get("costume2ds"), get("character2ds"))
     old = None

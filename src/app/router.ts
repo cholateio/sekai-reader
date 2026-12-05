@@ -1,14 +1,14 @@
 import { h } from '../render/dom';
 import { loadStoryboard, resolveStoryboard } from '../storyboard';
-import { eventById, eventLabel, eventShort } from './catalog';
+import { epHeading, epName, eventById, eventLabel, eventShort, isMain } from './catalog';
 import { parseQuery } from './filter';
 import { loadEpisode, loadManifest, type Manifest } from './load';
 import { pushRecent, type RecentItem } from './recent';
 import { prefs } from './storage';
 import { unitFlavor } from './units';
-import { leavePage, pageSignal, viewMissing } from './views/common';
+import { leavePage, listLabel, pageSignal, viewMissing } from './views/common';
 import { viewEvent } from './views/event';
-import { viewLibrary } from './views/library';
+import { viewLibrary, viewMains } from './views/library';
 import { viewReader } from './views/reader';
 
 export const DEFAULT_ROUTE = '#library';
@@ -73,10 +73,12 @@ async function route(r: string, manifest: Manifest, page: AbortSignal): Promise<
   document.body.classList.remove('paper', 'bw');
   const [name, search = ''] = r.split('?', 2);
   if (name === 'library') return { nodes: viewLibrary(manifest, parseQuery(search)), restore: 0 };
+  if (r === 'main') return { nodes: viewMains(manifest), restore: 0, title: '主線劇情' };
   let m = /^event-(\d+)$/.exec(r);
   if (m) {
     const ev = eventById.get(Number(m[1]));
-    return { nodes: viewEvent(Number(m[1]), manifest), restore: 0, title: ev ? `${eventShort(ev)} ${ev.name}` : '找不到這期活動' };
+    const title = !ev ? '找不到這期活動' : isMain(ev) ? `${ev.name} 主線劇情` : `${eventShort(ev)} ${ev.name}`;
+    return { nodes: viewEvent(Number(m[1]), manifest), restore: 0, title };
   }
   m = /^read-(\d+)-(\d+)$/.exec(r);
   if (m) {
@@ -85,19 +87,22 @@ async function route(r: string, manifest: Manifest, page: AbortSignal): Promise<
     const i = ev ? ev.eps.findIndex(x => x[0] === no) : -1;
     if (!ev || i < 0) return { nodes: viewMissing('找不到這一話，回到活動列表重新選擇。'), restore: 0, title: '找不到這一話' };
     const [, title, sid] = ev.eps[i];
+    const heading = epHeading(ev, ev.eps[i]);
+    const main = isMain(ev);
     const listed = manifest.episodes.includes(sid) || !manifest.episodes.length;
     const [ep, board] = listed ? await Promise.all([loadEpisode(sid), loadStoryboard(sid)]) : [null, undefined];
     // Left while loading: building the view now would hand its listeners the next page's signal (pageSignal).
     if (page.aborted) return { nodes: [], restore: 0 };
-    if (!ep) return { nodes: viewMissing(`第 ${no} 話「${title}」尚未提供。`, `#event-${id}`), restore: 0, title: `${eventShort(ev)} 第 ${no} 話 ${title}` };
+    if (!ep) return { nodes: viewMissing(heading === epName(ev, ev.eps[i]) ? `${heading}尚未提供。` : `${epName(ev, ev.eps[i])}「${title}」尚未提供。`, `#event-${id}`, listLabel(ev)), restore: 0, title: `${eventShort(ev)} ${heading}` };
     const link = (x: typeof ev.eps[number] | undefined) => x
-      ? { no: x[0], title: x[1], href: manifest.episodes.includes(x[2]) ? `#read-${id}-${x[0]}` : null } : null;
+      ? { no: x[0], name: epName(ev, x), title: x[1], href: manifest.episodes.includes(x[2]) ? `#read-${id}-${x[0]}` : null } : null;
     return {
       key: sid,
-      title: `${eventShort(ev)} 第 ${no} 話 ${title}`,
+      title: `${eventShort(ev)} ${heading}`,
       recent: { sid, id, no, title },
       nodes: viewReader(ep, resolveStoryboard(board, ep), {
-        title: `第 ${no} 話 ${title}`, sub: `第 ${id} 期 · ${eventLabel(ev)}`, back: `#event-${id}`, manifest, unit: unitFlavor(ev.unit),
+        title: heading, name: epName(ev, ev.eps[i]), main,
+        sub: main ? `主線劇情 · ${ev.name}` : `第 ${id} 期 · ${eventLabel(ev)}`, back: `#event-${id}`, manifest, unit: unitFlavor(ev.unit),
         prev: link(ev.eps[i - 1]), next: link(ev.eps[i + 1]),
       }),
       restore: prefs.get(`pos:${sid}`, 0),
