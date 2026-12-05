@@ -60,7 +60,9 @@ test('規則分鏡也能渲染', () => {
 });
 test('心聲格去掉括號、思考框點線', () => {
   const el = render().querySelector('[data-r="4"]')!;
-  expect(el.textContent).toBe('說不定今天能把副歌寫完……');
+  expect(el.querySelector('.np')?.textContent).toBe('一歌');
+  expect([...el.childNodes].filter(n => !(n instanceof HTMLElement && n.classList.contains('np'))).map(n => n.textContent).join(''))
+    .toBe('說不定今天能把副歌寫完……');
 });
 test('insert 標示唸出的人', () => expect(render().querySelector('.insert small')!.textContent).toBe('一歌 唸出的內容'));
 test('說話者左右交替、換場重置', () => {
@@ -313,4 +315,17 @@ test('相鄰兩句名牌文字相同但說話者不同：兩句都掛名牌', ()
   const root = renderComic(e, b, art, opts);
   const pn = root.querySelectorAll('.pn')[1];
   expect([...pn.querySelectorAll('.bb')].map(bb => bb.querySelector('.np')?.textContent ?? null)).toEqual(['真堂', '真堂']);
+});
+
+test('獨白格不畫人物，所以說話者（主要角色也一樣）掛名牌；同一人連想只掛第一句，換人再掛', () => {
+  const e = syntheticEpisode();
+  const [a, b2, c] = e.lines.slice(0, 3);
+  a.who = '一歌'; b2.who = '一歌'; c.who = '咲希';
+  for (const l of [a, b2, c]) l.body = `（${l.body.replace(/^（|）$/g, '')}）`;
+  const b = syntheticBoard();
+  b.panels = [{ t: 'mono', l: [a.r, b2.r, c.r] }, { t: 'talk', l: e.lines.slice(3).map(l => l.r) }];
+  const root = renderComic(e, b, art, opts);
+  const pn = root.querySelector('.pn.mono')!;
+  expect(pn.querySelector('.cc')).toBeNull();
+  expect([...pn.querySelectorAll('.bb')].map(bb => bb.querySelector('.np')?.textContent ?? null)).toEqual(['一歌', null, '咲希']);
 });

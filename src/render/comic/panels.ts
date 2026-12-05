@@ -91,14 +91,13 @@ const bubbles = (ctx: PanelCtx, p: Panel, L: Line[], extra = '', side?: Side) =>
  */
 function namePlates(box: HTMLElement) {
   let prev: { el: Element; who: string } | null = null;
-  const mono = box.classList.contains('mono');
   for (const bb of box.querySelectorAll<HTMLElement>('.bb')) {
     const info = SPEAKERS.get(bb);
     if (!info?.names.length) continue;
     const inset = bb.closest('.inset');
     const shown = new Set([...box.querySelectorAll<HTMLElement>('.cc')].filter(c => c.closest('.inset') === inset).map(c => c.dataset.who));
-    // Monologue panels never show figures by design: only speakers who have none anywhere are named there.
-    const text = info.names.filter(n => !(info.figs.has(n) && (mono || shown.has(speakerKey(n))))).join('、');
+    // Monologue panels draw no figures, so every thinker there is named (owner 2026-12-05: anonymous clouds).
+    const text = info.names.filter(n => !(info.figs.has(n) && shown.has(speakerKey(n)))).join('、');
     // Same plate is not enough: 「一歌、真堂」 then 「咲希、真堂」 both name 真堂 but are different speakers.
     const who = info.names.join('、');
     const run = prev?.el === bb.previousElementSibling && prev?.who === who;
