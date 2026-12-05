@@ -7,7 +7,7 @@
   "2026-11-06": 78.130314,
   "2026-11-07": 15.220718,
   "2026-11-08": 0.085086,
-  "2026-12-05": 11.065872
+  "2026-12-05": 12.355584
  },
  "events": {
   "1": {
@@ -8079,87 +8079,87 @@
    "failures": 0,
    "eps": {
     "wonder_01_00": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "wonder_01_01": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "wonder_01_02": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "wonder_01_03": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "wonder_01_04": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "wonder_01_05": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "wonder_01_06": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "wonder_01_07": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "wonder_01_08": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "wonder_01_09": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "wonder_01_10": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "wonder_01_11": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "wonder_01_12": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "wonder_01_13": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "wonder_01_14": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "wonder_01_15": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "wonder_01_16": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "wonder_01_17": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "wonder_01_18": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "wonder_01_19": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "wonder_01_20": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     }
    },
@@ -8443,125 +8443,126 @@
   },
   "9006": {
    "kind": "new",
-   "assets": "pending",
+   "assets": "done",
    "failures": 0,
    "eps": {
     "nightcode_01_00": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "nightcode_01_01": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "nightcode_01_02": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "nightcode_01_03": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "nightcode_01_04": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "nightcode_01_05": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "nightcode_01_06": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "nightcode_01_07": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "nightcode_01_08": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "nightcode_01_09": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "nightcode_01_10": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "nightcode_01_11": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "nightcode_01_12": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "nightcode_01_13": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "nightcode_01_14": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "nightcode_01_15": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "nightcode_01_16": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "nightcode_01_17": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "nightcode_01_18": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "nightcode_01_19": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "nightcode_01_20": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     }
-   }
+   },
+   "assetsAt": "2026-12-05T22:25:37.059Z"
   }
  },
  "batches": [
   {
-   "id": "msgbatch_01WsWpAGMC4Zz63vegmzXveM",
+   "id": "msgbatch_01Shn39W9wpsC1xR7BFy8TEs",
    "day": "2026-12-05",
-   "eventId": 9002,
+   "eventId": 9006,
    "sids": [
-    "wonder_01_00",
-    "wonder_01_01",
-    "wonder_01_02",
-    "wonder_01_03",
-    "wonder_01_04",
-    "wonder_01_05",
-    "wonder_01_06",
-    "wonder_01_07",
-    "wonder_01_08",
-    "wonder_01_09",
-    "wonder_01_10",
-    "wonder_01_11",
-    "wonder_01_12",
-    "wonder_01_13",
-    "wonder_01_14",
-    "wonder_01_15",
-    "wonder_01_16",
-    "wonder_01_17",
-    "wonder_01_18",
-    "wonder_01_19",
-    "wonder_01_20"
+    "nightcode_01_00",
+    "nightcode_01_01",
+    "nightcode_01_02",
+    "nightcode_01_03",
+    "nightcode_01_04",
+    "nightcode_01_05",
+    "nightcode_01_06",
+    "nightcode_01_07",
+    "nightcode_01_08",
+    "nightcode_01_09",
+    "nightcode_01_10",
+    "nightcode_01_11",
+    "nightcode_01_12",
+    "nightcode_01_13",
+    "nightcode_01_14",
+    "nightcode_01_15",
+    "nightcode_01_16",
+    "nightcode_01_17",
+    "nightcode_01_18",
+    "nightcode_01_19",
+    "nightcode_01_20"
    ],
-   "estUsd": 3.5803619999999996,
+   "estUsd": 3.591612000000001,
    "promptVersion": "v4-caps"
   }
  ],
@@ -8969,9 +8970,10 @@
   "msgbatch_01CUkdUBP1uL6Xc82FMaJvpQ": "2026-12-05",
   "msgbatch_013ua7PuMxtzByGtY35r3RNz": "2026-12-05",
   "msgbatch_01UkimgazEX6pTn55AvTqg7h": "2026-12-05",
-  "msgbatch_01WsWpAGMC4Zz63vegmzXveM": "2026-12-05"
+  "msgbatch_01WsWpAGMC4Zz63vegmzXveM": "2026-12-05",
+  "msgbatch_01Shn39W9wpsC1xR7BFy8TEs": "2026-12-05"
  },
- "pendingDeploy": false,
+ "pendingDeploy": true,
  "promptVersion": "v4-caps",
  "deployedSite": "178695df45ef8de5052fafa6ca0f33a3806accd896cdaca1db7527d83a151ab3",
  "chibiSkel": "done",
@@ -9101,6 +9103,7 @@
   "main_lightsound": "done",
   "main_idol": "done",
   "main_street": "done",
-  "main_themepark": "done"
+  "main_themepark": "done",
+  "main_schoolrefusal": "done"
  }
 }
