@@ -65,19 +65,6 @@ export function viewMains(manifest: Manifest): HTMLElement[] {
 
 const mainMeta = (e: EventInfo): HTMLElement[] => [h('span', {}, `${e.eps.length} 話`)];
 
-/**
- * The empty 收藏 tab: a card that says where the button is (owner, 2026-12-07: 「醒目的提示……收藏按鈕在每個活動的
- * banner 上方」), with a small picture of that line (decorative; the sentence says the same) and a way to the list.
- */
-function favHint(): HTMLElement {
-  return h('div', { class: 'fav-hint' },
-    h('p', { class: 'fav-hint-title' }, '還沒有收藏'),
-    h('p', {}, '收藏按鈕在每個活動頁的橫幅上方，「← 活動目錄」那一行的右邊。按下「☆ 收藏」，那期活動就會列在這裡；主線章節也一樣。'),
-    h('div', { class: 'fav-hint-demo', 'aria-hidden': 'true' },
-      h('span', {}, '← 活動目錄'), h('b', {}, '☆ 收藏')),
-    h('a', { class: 'btn', href: '#library' }, '去活動目錄挑一期'));
-}
-
 /** The 收藏 tab: favourite events (newest first, as in the event list), then favourite main-story chapters. */
 export function viewFavs(manifest: Manifest): HTMLElement[] {
   const ids = new Set(favIds());
@@ -88,7 +75,8 @@ export function viewFavs(manifest: Manifest): HTMLElement[] {
     h('p', { class: 'sub lib-sub' }, rows.length ? `收藏 · ${rows.length} 個 · 只存在這台裝置的瀏覽器` : '收藏'),
     h('div', { class: 'list' }, rows.length
       ? storyRows(rows, manifest, e => (isMain(e) ? mainMeta(e) : eventMeta(e)), e => (isMain(e) ? null : `#${e.id}`), 'keep')
-      : [favHint()]),
+      // One plain line in the text colour (owner, 2026-12-07: a simple hint, not a card).
+      : [h('p', { class: 'empty fav-hint' }, '在活動頁橫幅上方按「☆ 收藏」，就會出現在這裡。')]),
     siteFooter(),
   ];
 }

@@ -474,10 +474,7 @@ test('收藏分頁：列出收藏的活動（新的在前）與主線章節，�
   const m = { bg: [], sd: [], episodes: [] };
   let root = mount(viewFavs(m));
   expect(root.querySelector('.tabs a[aria-current="page"]')!.getAttribute('href')).toBe('#fav');
-  const hint = root.querySelector('.list .fav-hint')!;
-  expect(hint.textContent).toContain('橫幅上方');
-  expect(hint.textContent).toContain('☆ 收藏');
-  expect(hint.querySelector('a.btn')!.getAttribute('href')).toBe('#library');
+  expect(root.querySelector('.list .fav-hint')!.textContent).toBe('在活動頁橫幅上方按「☆ 收藏」，就會出現在這裡。');
   for (const id of [MAINS[0].id, 172, 173]) toggleFav(id);
   root = mount(viewFavs(m));
   expect([...root.querySelectorAll('.list a.ev')].map(a => a.getAttribute('href'))).toEqual(['#event-173', '#event-172', `#event-${MAINS[0].id}`]);
