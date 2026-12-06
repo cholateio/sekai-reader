@@ -167,4 +167,4 @@ owner 原話：「搜尋系統太複雜了，你都有搜尋列，怎麼還放�
   - 分頁標題跟著頁面：目錄只有站名；活動頁「穗波6箱 活動名｜站名」；閱讀頁「穗波6箱 第 N 話 話名｜站名」。
   - favicon 沿用 cholate-blog 的紙色圓盤＋墨色環線，字母改 S；另有 180px 的 apple-touch-icon。加到主畫面時的名稱固定為「SEKAI劇情」（`apple-mobile-web-app-title`、`application-name`；owner 2026-12-06 指定），不跟著頁面標題變。
   - 不做：改路徑式路由、預先產生靜態頁、sitemap、robots.txt（不追求搜尋曝光）。
-- **2026-12-06 活動簡介**（owner：「想在每一話的總覽頁面加上一兩句本話的起頭……位置希望在 banner 下方」）：活動頁標題區正下方、話數列表上方放官方活動簡介（master data `eventStories.outline`，每期一段 42–103 字，照官方斷行；官方沒有每一話各自的簡介）。樣式沿用主線頁的簡介（`.outline`）。簡介由 `scripts/build_index.py` 每小時隨目錄更新，寫成獨立的 `data/tc-event-outlines.json`，打包成只有活動頁才載入的分塊（約 18 KB gzip），首頁的主程式不變大；載入失敗時頁面照常顯示、只是沒有簡介。進行中的活動也顯示（官方在活動開始時公開的宣傳文字，不是劇情內容；owner 同意）。新的 master data 缺某期簡介時保留已提交的那段。
+- **2026-12-06 活動簡介**（owner：「想在每一話的總覽頁面加上一兩句本話的起頭……位置希望在 banner 下方」）：活動頁標題區正下方、話數列表上方放官方活動簡介（master data `eventStories.outline`，每期一段 42–103 字，照官方斷行；官方沒有每一話各自的簡介）。樣式沿用主線頁的簡介（`.outline`）；同日 owner 看過範例後嫌太淡，兩處簡介一起改用內文色、14.5px（原為灰色 13.5px）。簡介由 `scripts/build_index.py` 每小時隨目錄更新，寫成獨立的 `data/tc-event-outlines.json`，打包成只有活動頁才載入的分塊（約 18 KB gzip），首頁的主程式不變大；載入失敗時頁面照常顯示、只是沒有簡介。進行中的活動也顯示（官方在活動開始時公開的宣傳文字，不是劇情內容；owner 同意）。新的 master data 缺某期簡介時保留已提交的那段。
