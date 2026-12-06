@@ -20,7 +20,7 @@
 | 驗證方式 | 本機以相同標頭服務 `dist/`，Chromium、Firefox 131、WebKit（iPhone Safari 的核心）各開目錄、主線、活動頁、閱讀頁：三者 CSP 違規 0，`h()` 以 `style.cssText` 設的動態樣式照常生效（CSSOM 不受 `style-src` 限制；對照組 `setAttribute('style')` 三者都被擋，證明偵測有效），Chromium 與 WebKit 的閱讀頁各畫出 30 個 Spine 畫布（無頭 Firefox 在此環境沒有 WebGL，有無標頭都退回靜態小人）；字型樣式表的 `onload`（`'unsafe-hashes'`）在 Chromium 與 WebKit 都執行；三者從其他網域以 iframe 嵌入都被擋下 | 實測（2026-12-06） |
 | AI 文字長度 | 分鏡驗證加上限：`sfx` ≤ 8 字、`cast` ≤ 12 人且每個 ≤ 16 字（現有分鏡最大 7／10／14）。這兩欄是模型寫、公開顯示的文字 | 有依據（prompt 已要求 sfx ≤ 6）；超過時照舊重送一次再改用規則分鏡 |
 | GitHub 設定 | 開 Dependabot 漏洞通知、私下回報漏洞；main 加 ruleset 禁止強制覆寫與刪除（產線的一般 push 不受影響）；Actions 強制釘 SHA | owner 選擇；都可在 repo Settings 關回 |
-| 流量統計 | owner 問「如何知道網站有多少人光顧」，在 Pages 專案的「指標」啟用 Cloudflare Web Analytics（免費；Cloudflare 在部署時自動插入統計程式）。CSP 的 `script-src` 加 `https://static.cloudflareinsights.com`；統計資料送回本站的 `/cdn-cgi/rum`，`connect-src` 維持 `'self'`。README 的隱私段同步改寫 | owner 選擇（2026-12-06）。可逆：Pages 專案關閉 Web Analytics，並從 `security_headers.ts` 拿掉這個網域 |
+| 流量統計 | owner 問「如何知道網站有多少人光顧」，在 Pages 專案的「指標」啟用 Cloudflare Web Analytics（免費；Cloudflare 在部署時自動插入統計程式）。CSP 的 `script-src` 加 `https://static.cloudflareinsights.com`，`connect-src` 加 `https://cloudflareinsights.com`：官方 FAQ 說自動插入時資料送回本站 `/cdn-cgi/rum`，但在 pages.dev 實測是送到 `https://cloudflareinsights.com/cdn-cgi/rum`，第一次部署時被 CSP 擋下才補上。README 的隱私段同步改寫 | owner 選擇（2026-12-06）。可逆：Pages 專案關閉 Web Analytics，並從 `security_headers.ts` 拿掉這兩個網域 |
 | 404 頁 | 維持不加（見收尾整理的決定）：不存在的路徑由 Pages 回首頁 | owner 選擇（2026-12-06） |
 
 ## 不做

@@ -23,8 +23,8 @@ test('CSP 不開放任意內嵌與 eval，禁止被嵌入，只允許本站、Go
   expect(c).not.toMatch(/'unsafe-inline'|'unsafe-eval'|\*/);
   expect(c).toContain("frame-ancestors 'none'");
   expect(c).toContain("object-src 'none'");
-  expect(c).toContain("connect-src 'self'");
-  expect([...c.matchAll(/https:\/\/[^\s;]+/g)].map(m => m[0]).sort()).toEqual(['https://fonts.googleapis.com', 'https://fonts.gstatic.com', 'https://static.cloudflareinsights.com']);
+  expect(c).toContain("connect-src 'self' https://cloudflareinsights.com;");
+  expect([...c.matchAll(/https:\/\/[^\s;]+/g)].map(m => m[0]).sort()).toEqual(['https://cloudflareinsights.com', 'https://fonts.googleapis.com', 'https://fonts.gstatic.com', 'https://static.cloudflareinsights.com']);
   expect(c).toMatch(/script-src 'self' https:\/\/static\.cloudflareinsights\.com '/);
   expect(h.startsWith('/*\n')).toBe(true);
   for (const k of ['X-Frame-Options: DENY', 'X-Content-Type-Options: nosniff', 'Permissions-Policy:', 'Cross-Origin-Opener-Policy: same-origin'])
