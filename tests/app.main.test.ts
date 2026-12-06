@@ -95,7 +95,7 @@ test('閱讀頁與最近閱讀用章名：「L/n 主線 第 1 章」，頁尾回
   expect(app.querySelector('.drawer-head span')!.textContent).toBe('主線劇情 · Leo/need');
   pushRecent({ sid, id: leo.id, no: 2, title: leo.eps[1][1] });
   mount(siteHeader({ title: 'x' }));
-  expect(document.querySelector(`.drawer a[href="#read-${leo.id}-2"]`)!.textContent).toBe('最近閱讀L/n 主線 第 1 章');
+  expect(document.querySelector(`.drawer a[href="#read-${leo.id}-2"]`)!.textContent).toBe('L/n 主線 第 1 章');
 });
 
 test('主線分頁有自己的網址；沒有提供的話顯示章名', async () => {

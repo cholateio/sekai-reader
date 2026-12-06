@@ -49,8 +49,12 @@ function resumeLink(): HTMLElement[] {
   const ev = eventById.get(r.id);
   const ep = ev?.eps.find(x => x[0] === r.no);
   // Readers remember 「繪名5箱」, not event or episode titles; no progress figures (owner, 2026-11-07).
-  return [navLink(`#read-${r.id}-${r.no}`, '最近閱讀', ev && ep ? `${eventShort(ev)} ${epName(ev, ep)}` : `${ev ? eventShort(ev) : `第 ${r.id} 期`} 第 ${r.no} 話`)];
+  return [navLink(`#read-${r.id}-${r.no}`, ev && ep ? `${eventShort(ev)} ${epName(ev, ep)}` : `${ev ? eventShort(ev) : `第 ${r.id} 期`} 第 ${r.no} 話`)];
 }
+
+/** A drawer group: a rule, its title, its rows; nothing at all when it has no rows. */
+const group = (title: string, rows: HTMLElement[]): HTMLElement[] =>
+  (rows.length ? [h('hr', { class: 'drawer-sep' }), h('p', { class: 'drawer-label' }, title), ...rows] : []);
 
 /** Other fan sites, opened in a new tab without sending this site as the referrer (owner, 2026-12-05). */
 const EXTERNAL: [string, string][] = [['https://sekai-archive.vercel.app/', '榜線工具']];
@@ -84,12 +88,12 @@ export function siteHeader(o: HeaderOpts = {}): HTMLElement[] {
   const close = () => setOpen(false);
   const drawer = h('nav', { class: 'drawer', id: 'site-drawer', 'aria-label': '選單', hidden: true },
     o.title ? h('div', { class: 'drawer-head' }, h('b', {}, o.title), o.sub ? h('span', {}, o.sub) : null) : null,
-    // Three groups split by rules, no group titles (owner, 2026-12-06): where to go, settings, links that leave.
     h('a', { class: 'drawer-item', 'data-go': 'library', href: '#library' }, '首頁'),
-    o.reading ? [] : resumeLink(),
     o.items ?? [],
-    [h('hr', { class: 'drawer-sep' }), ...(o.settings ?? []), darkToggle(), liteToggle()],
-    [h('hr', { class: 'drawer-sep' }), ...externalSection()]);
+    // Each later group opens with a rule and its title (owner, 2026-12-06: 「最近閱讀」「設定」「外部連結」 stay).
+    o.reading ? [] : group('最近閱讀', resumeLink()),
+    group('設定', [...(o.settings ?? []), darkToggle(), liteToggle()]),
+    group('外部連結', externalSection()));
   const setOpen = (open: boolean) => {
     drawer.hidden = scrim.hidden = !open;
     menu.setAttribute('aria-expanded', String(open));

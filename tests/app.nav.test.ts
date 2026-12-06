@@ -43,7 +43,7 @@ test('recentList 容忍壞掉的儲存值', () => {
   pushRecent({ sid: 'event_173_01', id: 173, no: 1, title: 'a' });
   expect(recentList().length).toBe(1);
 });
-test('側邊欄：最近閱讀是一個連結、用「繪名5箱 第 N 話」不用標題，無紀錄時不顯示；沒有團體捷徑', () => {
+test('側邊欄：最近閱讀一組只有一個連結、用「繪名5箱 第 N 話」不用標題，無紀錄時整組不顯示；沒有團體捷徑', () => {
   mount(siteHeader({ title: 'x' }));
   expect(drawer().textContent).not.toContain('最近閱讀');
   expect(drawer().textContent).not.toContain('團體');
@@ -54,7 +54,7 @@ test('側邊欄：最近閱讀是一個連結、用「繪名5箱 第 N 話」不
   open();
   expect(drawer().hidden).toBe(false);
   const a = drawer().querySelector('a[href="#read-173-1"]')!;
-  expect(a.textContent).toContain('最近閱讀');
+  expect(drawer().querySelector('.drawer-label')!.textContent).toBe('最近閱讀');
   expect(drawer().querySelectorAll('a[href^="#read-"]').length).toBe(1);
   expect(drawer().textContent).not.toContain('繼續閱讀');
   expect(a.textContent).toContain(`${eventShort(EVENTS.find(e => e.id === 173)!)} 第 1 話`);
@@ -65,7 +65,7 @@ test('側邊欄：最近閱讀是一個連結、用「繪名5箱 第 N 話」不
   a.dispatchEvent(new MouseEvent('click', { bubbles: true }));
   expect(drawer().hidden).toBe(true);
 });
-test('側邊欄分三組，用分隔線不用小標題：最近閱讀與導覽 → 設定 → 外部連結；閱讀頁不放最近閱讀', () => {
+test('側邊欄：首頁與本頁導覽 → 最近閱讀 → 設定 → 外部連結，每組一條分隔線加小標題；閱讀頁沒有最近閱讀那組', () => {
   pushRecent({ sid: 'event_173_01', id: 173, no: 1, title: 'a' });
   mount(siteHeader({ title: 'x', items: [navLink('#event-173', '這期的話數列表')], settings: [document.createElement('button')] }));
   const kids = [...drawer().children];
@@ -73,18 +73,22 @@ test('側邊欄分三組，用分隔線不用小標題：最近閱讀與導覽 �
   expect(drawer().querySelector('a[href="#library"]')!.textContent).toBe('首頁');
   expect(drawer().textContent).not.toContain('活動目錄');
   const seps = kids.map((k, i) => (k.matches('hr.drawer-sep') ? i : -1)).filter(i => i >= 0);
-  expect(seps.length).toBe(2);
+  const labels = () => [...drawer().querySelectorAll('.drawer-label')].map(l => l.textContent);
+  expect(labels()).toEqual(['最近閱讀', '設定', '外部連結']);
+  // Every title sits right after its rule.
+  expect(seps.map(i => kids[i + 1].textContent)).toEqual(['最近閱讀', '設定', '外部連結']);
   expect(at('.drawer-head')).toBeLessThan(at('a[href="#library"]'));
-  expect(at('a[href="#library"]')).toBeLessThan(at('a[href="#read-173-1"]'));
-  expect(at('a[href="#read-173-1"]')).toBeLessThan(at('a[href="#event-173"]'));
+  expect(at('a[href="#library"]')).toBeLessThan(at('a[href="#event-173"]'));
   expect(at('a[href="#event-173"]')).toBeLessThan(seps[0]);
-  expect(seps[0]).toBeLessThan(at('[aria-label="深色模式"]'));
-  expect(at('[aria-label="效能模式"]')).toBeLessThan(seps[1]);
-  expect(seps[1]).toBeLessThan(at('a[href^="https://"]'));
+  expect(seps[0]).toBeLessThan(at('a[href="#read-173-1"]'));
+  expect(at('a[href="#read-173-1"]')).toBeLessThan(seps[1]);
+  expect(seps[1]).toBeLessThan(at('[aria-label="深色模式"]'));
+  expect(at('[aria-label="效能模式"]')).toBeLessThan(seps[2]);
+  expect(seps[2]).toBeLessThan(at('a[href^="https://"]'));
   expect(at('a[href^="https://"]')).toBe(kids.length - 1);
-  expect(drawer().querySelector('.drawer-label')).toBeNull();
   mount(siteHeader({ title: 'x', reading: true }));
   expect(drawer().querySelector('a[href^="#read-"]')).toBeNull();
+  expect(labels()).toEqual(['設定', '外部連結']);
 });
 test('側邊欄外部連結：榜線工具在每頁都有，開新分頁、不帶來源', () => {
   mount(siteHeader({ title: 'x' }));
@@ -92,7 +96,7 @@ test('側邊欄外部連結：榜線工具在每頁都有，開新分頁、不�
   expect(a.textContent).toContain('榜線工具');
   expect(a.target).toBe('_blank');
   expect(a.rel.split(' ').sort()).toEqual(['noopener', 'noreferrer']);
-  expect(drawer().textContent).not.toContain('外部連結');
+  expect(drawer().textContent).toContain('外部連結');
 });
 
 import { EVENTS, eventLabel, eventShort, MAINS, neighbours } from '../src/app/catalog';
