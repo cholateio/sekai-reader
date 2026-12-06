@@ -35,7 +35,6 @@ function tabs(current: Tab): HTMLElement {
  * event), 'last' (after the readable ones), or 'keep' (the rows' own order). Each group keeps its order.
  */
 function storyRows(rows: EventInfo[], manifest: Manifest, meta: (e: EventInfo) => HTMLElement[], num: (e: EventInfo) => string | null, later: 'first' | 'last' | 'keep'): HTMLElement[] {
-  const favs = new Set(favIds());
   const row = (e: EventInfo, na: boolean) => h('a', { class: na ? 'ev na' : 'ev', href: `#event-${e.id}`, style: `--tone:${e.color || unitOf(e.unit)[1]}` },
     h('i', { class: 'stripe' }),
     thumb(e, manifest),
@@ -43,8 +42,7 @@ function storyRows(rows: EventInfo[], manifest: Manifest, meta: (e: EventInfo) =
       h('span', { class: 'nm' }, e.name),
       h('span', { class: 'meta' }, meta(e))),
     na ? h('span', { class: 'na-tag' }, '尚未提供') : null,
-    // A small star left of the number marks a favourite (owner, 2026-12-06).
-    h('span', { class: 'num' }, favs.has(e.id) ? h('span', { class: 'fav-mark', 'aria-label': '已收藏' }, '★') : null, num(e)));
+    h('span', { class: 'num' }, num(e)));
   const na = (e: EventInfo) => !isReadable(manifest, e);
   if (later === 'keep') return rows.map(e => row(e, na(e)));
   const r = rows.filter(e => !na(e)).map(e => row(e, false)), l = rows.filter(na).map(e => row(e, true));
@@ -75,7 +73,7 @@ export function viewFavs(manifest: Manifest): HTMLElement[] {
     ...siteHeader(),
     tabs('fav'),
     h('p', { class: 'sub lib-sub' }, rows.length ? `收藏 · ${rows.length} 個 · 只存在這台裝置的瀏覽器` : '收藏'),
-    h('div', { class: 'list favs' }, rows.length
+    h('div', { class: 'list' }, rows.length
       ? storyRows(rows, manifest, e => (isMain(e) ? mainMeta(e) : eventMeta(e)), e => (isMain(e) ? null : `#${e.id}`), 'keep')
       : [h('p', { class: 'empty' }, '還沒有收藏。', h('br'), '在活動或主線章節的頁面按「☆ 收藏」，就會列在這裡。')]),
     siteFooter(),

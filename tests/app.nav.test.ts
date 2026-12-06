@@ -468,7 +468,7 @@ test('收藏：活動頁與主線章節頁的按鈕切換並記住；壞掉的�
   expect(toggleFav(172)).toBe(true);
 });
 
-test('收藏分頁：列出收藏的活動（新的在前）與主線章節，沒有收藏時說明怎麼加；目錄裡收藏的活動在 # 編號左邊有小星號', () => {
+test('收藏分頁：列出收藏的活動（新的在前）與主線章節，沒有收藏時說明怎麼加；目錄列不標收藏', () => {
   const m = { bg: [], sd: [], episodes: [] };
   let root = mount(viewFavs(m));
   expect(root.querySelector('.tabs a[aria-current="page"]')!.getAttribute('href')).toBe('#fav');
@@ -478,9 +478,8 @@ test('收藏分頁：列出收藏的活動（新的在前）與主線章節，�
   expect([...root.querySelectorAll('.list a.ev')].map(a => a.getAttribute('href'))).toEqual(['#event-173', '#event-172', `#event-${MAINS[0].id}`]);
   expect(root.querySelector('.lib-sub')!.textContent).toContain('3 個');
   root = mount(viewLibrary(m));
-  expect([...root.querySelectorAll('.list a.ev')].filter(a => a.querySelector('.fav-mark')).map(a => a.getAttribute('href'))).toEqual(['#event-173', '#event-172']);
-  expect(root.querySelector('a.ev[href="#event-173"] .num')!.textContent).toBe('★#173');
-  expect(root.querySelector('a.ev[href="#event-173"] .meta .fav-mark')).toBeNull();
+  expect(root.querySelector('.fav-mark')).toBeNull(); // no mark in the lists (owner, 2026-12-07)
+  expect(root.querySelector('a.ev[href="#event-173"] .num')!.textContent).toBe('#173');
 });
 
 test('從收藏分頁開的活動頁，返回連結是「← 收藏」並回到上一頁', () => {
