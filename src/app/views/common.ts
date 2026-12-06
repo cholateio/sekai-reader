@@ -1,6 +1,6 @@
 import { h } from '../../render/dom';
 import { epName, eventById, eventShort, isMain, type EventInfo } from '../catalog';
-import { recentList } from '../recent';
+import { lastRead } from '../recent';
 import { liteToggle } from '../lite';
 import { darkToggle } from '../theme';
 
@@ -18,13 +18,13 @@ export function openedFrom(): string {
  * history instead, so the library comes back with its filters and scroll position (saved in that entry).
  * Modified clicks (new tab/window) keep the real link.
  */
-export function libraryLink(cls: string, text: string, tab: 'library' | 'main' = 'library'): HTMLElement {
+export function libraryLink(cls: string, text: string, tab: 'library' | 'main' | 'fav' = 'library'): HTMLElement {
   return h('a', {
     class: cls, href: `#${tab}`,
     onclick: (e: MouseEvent) => {
       if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       const from = openedFrom();
-      if (tab === 'main' ? from === 'main' : /^library(\?|$)/.test(from)) { e.preventDefault(); history.back(); }
+      if (tab === 'library' ? /^library(\?|$)/.test(from) : from === tab) { e.preventDefault(); history.back(); }
     },
   }, text);
 }
@@ -42,23 +42,22 @@ export function navLink(href: string, label: string, extra?: HTMLElement | strin
   return h('a', { class: 'drawer-item', href }, h('span', {}, label), extra ? h('small', {}, extra) : null) as HTMLAnchorElement;
 }
 
-function recentSection(): HTMLElement[] {
-  const items = recentList();
-  if (!items.length) return [];
+/** 「繼續閱讀」: the one episode last read (owner, 2026-12-06; the list of five was dropped). */
+function resumeLink(): HTMLElement[] {
+  const r = lastRead();
+  if (!r) return [];
+  const ev = eventById.get(r.id);
+  const ep = ev?.eps.find(x => x[0] === r.no);
   // Readers remember 「繪名5箱」, not event or episode titles; no progress figures (owner, 2026-11-07).
-  return [h('p', { class: 'drawer-label' }, '最近閱讀'), ...items.map(r => {
-    const ev = eventById.get(r.id);
-    const ep = ev?.eps.find(x => x[0] === r.no);
-    return navLink(`#read-${r.id}-${r.no}`, ev && ep ? `${eventShort(ev)} ${epName(ev, ep)}` : `${ev ? eventShort(ev) : `第 ${r.id} 期`} 第 ${r.no} 話`);
-  })];
+  return [navLink(`#read-${r.id}-${r.no}`, '繼續閱讀', ev && ep ? `${eventShort(ev)} ${epName(ev, ep)}` : `${ev ? eventShort(ev) : `第 ${r.id} 期`} 第 ${r.no} 話`)];
 }
 
 /** Other fan sites, opened in a new tab without sending this site as the referrer (owner, 2026-12-05). */
 const EXTERNAL: [string, string][] = [['https://sekai-archive.vercel.app/', '榜線工具']];
 
 function externalSection(): HTMLElement[] {
-  return [h('p', { class: 'drawer-label' }, '外部連結'), ...EXTERNAL.map(([href, label]) =>
-    h('a', { class: 'drawer-item', href, target: '_blank', rel: 'noopener noreferrer' }, h('span', {}, label), h('small', { 'aria-hidden': 'true' }, '↗')))];
+  return EXTERNAL.map(([href, label]) =>
+    h('a', { class: 'drawer-item', href, target: '_blank', rel: 'noopener noreferrer' }, h('span', {}, label), h('small', { 'aria-hidden': 'true' }, '↗')));
 }
 
 export interface HeaderOpts {
@@ -71,6 +70,8 @@ export interface HeaderOpts {
   settings?: HTMLElement[];
   /** Adds the reading-progress hairline along the header's bottom edge (reader only). */
   progress?: boolean;
+  /** The reader: no 「繼續閱讀」, the episode on screen is the one being read. */
+  reading?: boolean;
 }
 
 /**
@@ -83,11 +84,12 @@ export function siteHeader(o: HeaderOpts = {}): HTMLElement[] {
   const close = () => setOpen(false);
   const drawer = h('nav', { class: 'drawer', id: 'site-drawer', 'aria-label': '選單', hidden: true },
     o.title ? h('div', { class: 'drawer-head' }, h('b', {}, o.title), o.sub ? h('span', {}, o.sub) : null) : null,
+    // Three groups split by rules, no group titles (owner, 2026-12-06): where to go, settings, links that leave.
+    o.reading ? [] : resumeLink(),
     h('a', { class: 'drawer-item', 'data-go': 'library', href: '#library' }, '首頁'),
     o.items ?? [],
-    recentSection(),
-    externalSection(),
-    [h('hr', { class: 'drawer-sep' }), ...(o.settings ?? []), darkToggle(), liteToggle()]);
+    [h('hr', { class: 'drawer-sep' }), ...(o.settings ?? []), darkToggle(), liteToggle()],
+    [h('hr', { class: 'drawer-sep' }), ...externalSection()]);
   const setOpen = (open: boolean) => {
     drawer.hidden = scrim.hidden = !open;
     menu.setAttribute('aria-expanded', String(open));

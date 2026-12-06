@@ -134,6 +134,11 @@ a.ev { color: inherit; text-decoration: none; }
   background: var(--banner) center / cover no-repeat; opacity: .32;
   -webkit-mask-image: linear-gradient(to left, #000 35%, transparent); mask-image: linear-gradient(to left, #000 35%, transparent);
 }
+/* First line of the head: unit name, and ☆ 收藏 at the far end (a chip, filled when on). */
+.evtop { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; }
+.fav-btn { min-height: 36px; }
+.ev .fav-mark { color: var(--accent); }
+.favs .fav-mark { display: none; } /* every row of the 收藏 tab is one */
 .evunit { margin: 0; font-size: 13px; color: var(--muted); }
 .evtitle { margin: 2px 0 4px; font-family: var(--font-display); font-weight: 700; font-size: clamp(26px, 8vw, 38px); line-height: 1.25; color: var(--ink); text-wrap: balance; overflow-wrap: anywhere; }
 .evmeta { margin: 2px 0 0; display: flex; flex-wrap: wrap; gap: 0 14px; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
@@ -191,7 +196,6 @@ a.drawer-item { text-decoration: none; color: inherit; }
 .seg-btn { min-width: 44px; min-height: 32px; border: 0; background: none; color: inherit; font: inherit; font-size: 14px; }
 .seg-btn + .seg-btn { border-left: 1px solid var(--line); }
 .seg-btn[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
-.drawer-label { margin: 10px 4px 0; font-family: var(--font-mono); font-size: 11.5px; color: var(--muted); }
 .drawer-sep { border: 0; border-top: 1px solid var(--line); margin: 8px 0; width: 100%; }
 .drawer-item .switch { width: 34px; height: 20px; border-radius: 999px; background: var(--line); position: relative; flex: none; transition: background .15s; }
 .drawer-item .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--knob); transition: transform .15s; }

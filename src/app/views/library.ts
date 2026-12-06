@@ -1,6 +1,7 @@
 import { h } from '../../render/dom';
-import { bannerOf, BUILT, EVENTS, eventLabel, MAINS, UNIT_SHORT, UNITS, unitOf, type EventInfo } from '../catalog';
+import { bannerOf, BUILT, EVENTS, eventLabel, isMain, MAINS, UNIT_SHORT, UNITS, unitOf, type EventInfo } from '../catalog';
 import { EMPTY_QUERY, filterEvents, isFiltered, toHash, type LibraryQuery } from '../filter';
+import { favIds } from '../favs';
 import { bannerUrl, isReadable, type Manifest } from '../load';
 import { siteFooter, siteHeader } from './common';
 
@@ -19,31 +20,34 @@ function thumb(e: EventInfo, manifest: Manifest): HTMLElement {
     src ? h('img', { src, srcset: `${src} 200w, ${big} 720w`, sizes: '128px', alt: '', loading: 'lazy', decoding: 'async', width: '128', height: '64' }) : null);
 }
 
-/** 活動｜主線 (owner, 2026-12-06): plain links, so each tab has its own URL and history entry. */
-function tabs(current: 'library' | 'main'): HTMLElement {
-  const tab = (k: 'library' | 'main', label: string) =>
+type Tab = 'library' | 'main' | 'fav';
+
+/** 活動｜主線｜收藏 (owner, 2026-12-06): plain links, so each tab has its own URL and history entry. */
+function tabs(current: Tab): HTMLElement {
+  const tab = (k: Tab, label: string) =>
     h('a', { class: 'tab', href: `#${k}`, 'aria-current': k === current ? 'page' : null }, label);
-  return h('nav', { class: 'tabs', 'aria-label': '目錄' }, tab('library', '活動'), tab('main', '主線'));
+  return h('nav', { class: 'tabs', 'aria-label': '目錄' }, tab('library', '活動'), tab('main', '主線'), tab('fav', '收藏'));
 }
 
 /**
  * Rows for a list of stories. A story with nothing readable yet keeps its banner and says 「尚未提供」 inside its
- * own card (owner, 2026-12-06). `pinLater` puts those first (the event list: in practice only the running event);
- * otherwise they follow the readable ones. Each group keeps its order.
+ * own card (owner, 2026-12-06). `later` says where those go: 'first' (the event list: in practice only the running
+ * event), 'last' (after the readable ones), or 'keep' (the rows' own order). Each group keeps its order.
  */
-function storyRows(rows: EventInfo[], manifest: Manifest, meta: (e: EventInfo) => HTMLElement[], num: (e: EventInfo) => string | null, pinLater: boolean): HTMLElement[] {
-  const ready = rows.filter(e => isReadable(manifest, e));
-  const later = rows.filter(e => !isReadable(manifest, e));
+function storyRows(rows: EventInfo[], manifest: Manifest, meta: (e: EventInfo) => HTMLElement[], num: (e: EventInfo) => string | null, later: 'first' | 'last' | 'keep'): HTMLElement[] {
+  const favs = new Set(favIds());
   const row = (e: EventInfo, na: boolean) => h('a', { class: na ? 'ev na' : 'ev', href: `#event-${e.id}`, style: `--tone:${e.color || unitOf(e.unit)[1]}` },
     h('i', { class: 'stripe' }),
     thumb(e, manifest),
     h('span', { class: 'main' },
       h('span', { class: 'nm' }, e.name),
-      h('span', { class: 'meta' }, meta(e))),
+      h('span', { class: 'meta' }, meta(e), favs.has(e.id) ? h('span', { class: 'fav-mark', 'aria-label': '已收藏' }, '★') : null)),
     na ? h('span', { class: 'na-tag' }, '尚未提供') : null,
     h('span', { class: 'num' }, num(e)));
-  const r = ready.map(e => row(e, false)), l = later.map(e => row(e, true));
-  return pinLater ? [...l, ...r] : [...r, ...l];
+  const na = (e: EventInfo) => !isReadable(manifest, e);
+  if (later === 'keep') return rows.map(e => row(e, na(e)));
+  const r = rows.filter(e => !na(e)).map(e => row(e, false)), l = rows.filter(na).map(e => row(e, true));
+  return later === 'first' ? [...l, ...r] : [...r, ...l];
 }
 
 /** The 主線 tab: one row per main-story chapter, in the index's order (five bands, then VIRTUAL SINGER). */
@@ -54,8 +58,25 @@ export function viewMains(manifest: Manifest): HTMLElement[] {
     tabs('main'),
     h('p', { class: 'sub lib-sub' }, `台服主線劇情 · ${MAINS.length} 段 · ${total} 話`),
     h('div', { class: 'list mains' }, MAINS.length
-      ? storyRows(MAINS, manifest, e => [h('span', {}, `${e.eps.length} 話`)], () => null, false)
+      ? storyRows(MAINS, manifest, mainMeta, () => null, 'last')
       : [h('p', { class: 'empty' }, '主線劇情尚未提供。')]),
+    siteFooter(),
+  ];
+}
+
+const mainMeta = (e: EventInfo): HTMLElement[] => [h('span', {}, `${e.eps.length} 話`)];
+
+/** The 收藏 tab: favourite events (newest first, as in the event list), then favourite main-story chapters. */
+export function viewFavs(manifest: Manifest): HTMLElement[] {
+  const ids = new Set(favIds());
+  const rows = [...EVENTS, ...MAINS].filter(e => ids.has(e.id));
+  return [
+    ...siteHeader(),
+    tabs('fav'),
+    h('p', { class: 'sub lib-sub' }, rows.length ? `收藏 · ${rows.length} 個 · 只存在這台裝置的瀏覽器` : '收藏'),
+    h('div', { class: 'list favs' }, rows.length
+      ? storyRows(rows, manifest, e => (isMain(e) ? mainMeta(e) : eventMeta(e)), e => (isMain(e) ? null : `#${e.id}`), 'keep')
+      : [h('p', { class: 'empty' }, '還沒有收藏。', h('br'), '在活動或主線章節的頁面按「☆ 收藏」，就會列在這裡。')]),
     siteFooter(),
   ];
 }
@@ -85,7 +106,7 @@ export function viewLibrary(manifest: Manifest, initial: LibraryQuery = EMPTY_QU
     const rows = filterEvents(EVENTS, qy);
     count.hidden = !isFiltered(qy);
     count.replaceChildren(`符合 ${rows.length} 期 · `, clearLink());
-    list.replaceChildren(...(rows.length ? storyRows(rows, manifest, eventMeta, e => `#${e.id}`, true)
+    list.replaceChildren(...(rows.length ? storyRows(rows, manifest, eventMeta, e => `#${e.id}`, 'first')
       : [h('p', { class: 'empty' }, '找不到符合的活動。', h('br'), clearLink())]));
     // No 「全部」 chip: nothing pressed means all units; tapping the pressed chip again clears it.
     const unitChips = Object.entries(UNITS).filter(([k]) => k !== 'piapro').map(([k, [, c]]) => h('button', {

@@ -3,13 +3,13 @@ import { loadStoryboard, resolveStoryboard } from '../storyboard';
 import { epHeading, epName, eventById, eventLabel, eventShort, isMain } from './catalog';
 import { parseQuery } from './filter';
 import { loadEpisode, loadManifest, type Manifest } from './load';
-import { pushRecent, type RecentItem } from './recent';
+import { lastRead, pushRecent, type RecentItem } from './recent';
 import { prefs } from './storage';
 import { unitFlavor } from './units';
 import { leavePage, listLabel, pageSignal, viewMissing } from './views/common';
 import { viewEvent } from './views/event';
 import { eventOutline } from './outlines';
-import { viewLibrary, viewMains } from './views/library';
+import { viewFavs, viewLibrary, viewMains } from './views/library';
 import { viewReader } from './views/reader';
 
 export const DEFAULT_ROUTE = '#library';
@@ -40,7 +40,9 @@ function onScroll(): void {
   if (top) top.hidden = Boolean(posKey) || scrollY < innerHeight * 1.5;
   const now = Date.now();
   if (posKey) {
-    if (now >= quietUntil && now - scrollTick > 400) { scrollTick = now; prefs.set(`pos:${posKey}`, p); }
+    // Only the episode last read keeps a position (recent.ts): a tab left open on an older one must not write its
+    // key back after another tab moved on.
+    if (now >= quietUntil && now - scrollTick > 400 && lastRead()?.sid === posKey) { scrollTick = now; prefs.set(`pos:${posKey}`, p); }
   } else {
     // One history write per scroll gesture (trailing), well under WebKit's replaceState rate limit.
     clearTimeout(listTimer);
@@ -75,6 +77,7 @@ async function route(r: string, manifest: Manifest, page: AbortSignal): Promise<
   const [name, search = ''] = r.split('?', 2);
   if (name === 'library') return { nodes: viewLibrary(manifest, parseQuery(search)), restore: 0 };
   if (r === 'main') return { nodes: viewMains(manifest), restore: 0, title: '主線劇情' };
+  if (r === 'fav') return { nodes: viewFavs(manifest), restore: 0, title: '收藏' };
   let m = /^event-(\d+)$/.exec(r);
   if (m) {
     const ev = eventById.get(Number(m[1]));

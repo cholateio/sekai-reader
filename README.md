@@ -58,7 +58,7 @@ TypeScript、Vite 6（沒有 UI 框架）、Spine（`@esotericsoftware/spine-web
 
 ## 隱私
 
-- 瀏覽器的 localStorage 只存閱讀偏好：黑白模式、深色模式、效能模式、字級、最近讀的五話與各自的位置。
+- 瀏覽器的 localStorage 只存閱讀偏好：黑白模式、深色模式、效能模式、字級、上次讀到的那一話與位置、收藏的活動。
 - 網頁只載入自己的檔案、Google Fonts（Google 會看到你的 IP）和 Cloudflare Web Analytics 的統計程式（它會送出瀏覽的頁面、來源網址與載入效能等資料給 Cloudflare，作者只看得到彙總數字）；不連任何遊戲伺服器、Sekai-World 或 Moesekai，也沒有帳號。
 - 產線的金鑰只存在 GitHub Actions secrets，而且只交給需要它的那一個步驟。
 

@@ -26,7 +26,7 @@ test('網站根目錄的固定檔只有 spec 列的三個（favicon、apple-touc
   expect(fs.readdirSync('static').sort()).toEqual(['apple-touch-icon.png', 'favicon.svg', 'og.png']);
 });
 
-test('路由表只有 spec 列的四種：route() 讀路由字串的地方只有這幾處', () => {
+test('路由表只有 spec 列的五種：route() 讀路由字串的地方只有這幾處', () => {
   const src = fs.readFileSync('src/app/router.ts', 'utf8');
   const at = src.indexOf('async function route(');
   let body = src.slice(at, src.indexOf('\n}\n', at));
@@ -37,6 +37,7 @@ test('路由表只有 spec 列的四種：route() 讀路由字串的地方只有
     "const [name, search = ''] = r.split('?', 2);",
     "if (name === 'library')",
     "if (r === 'main')",
+    "if (r === 'fav')",
     String.raw`/^event-(\d+)$/.exec(r)`,
     String.raw`/^read-(\d+)-(\d+)$/.exec(r)`,
   ];
@@ -59,6 +60,6 @@ test('路由實際行為：名單上的會開頁，其他一律「找不到這�
   history.replaceState(null, '', '#library');
   await startApp(document.createElement('div'));
   const NOT_FOUND = '找不到這個頁面｜SEKAI 劇情閱讀器';
-  for (const h of ['#library', '#library?unit=idol', '#main', '#event-173', '#read-173-1']) expect(await go(h), h).not.toBe(NOT_FOUND);
+  for (const h of ['#library', '#library?unit=idol', '#main', '#fav', '#event-173', '#read-173-1']) expect(await go(h), h).not.toBe(NOT_FOUND);
   for (const h of ['#demo', '#test', '#styleguide', '#admin', '#event-x', '#read-173']) expect(await go(h), h).toBe(NOT_FOUND);
 });

@@ -3,7 +3,9 @@ import { prefs } from './storage';
 
 export interface RecentItem { sid: string; id: number; no: number; title: string }
 
-const KEEP = 5;
+// Only the episode last read (owner, 2026-12-06: reading one event through filled a list of five with its own
+// episodes). Still stored as a list, so what an older version saved is read as is and trimmed on the next push.
+const KEEP = 1;
 
 const listed = (r: RecentItem) => Boolean(eventById.get(r.id)?.eps.some(x => x[2] === r.sid));
 
@@ -14,8 +16,8 @@ function stored(): RecentItem[] {
 
 /**
  * Moves `item` to the front (deduped by sid) and keeps the newest KEEP entries. Resume positions are kept
- * only for those entries (owner, 2026-11-07: no progress display, only the recent list), so storage stays
- * bounded at KEEP small keys however much is read.
+ * only for those entries (owner, 2026-11-07: no progress display), so storage stays bounded at KEEP small keys
+ * however much is read.
  */
 export function pushRecent(item: RecentItem): void {
   // Entries the index no longer lists are dropped before the cap, so they never cost a valid one its slot.
@@ -35,3 +37,6 @@ export function pushRecent(item: RecentItem): void {
 export function recentList(): RecentItem[] {
   return stored().filter(listed).slice(0, KEEP);
 }
+
+/** The episode 「繼續閱讀」 opens, if any. */
+export const lastRead = (): RecentItem | undefined => recentList()[0];

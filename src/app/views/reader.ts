@@ -71,7 +71,7 @@ export function viewReader(ep: Episode, board: Storyboard, ctx: ReaderCtx): HTML
   });
   const list = ctx.main ? '主線的話數列表' : '這期的話數列表';
   const header = siteHeader({
-    title: ctx.title, sub: ctx.sub, progress: true,
+    title: ctx.title, sub: ctx.sub, progress: true, reading: true,
     items: [navLink(ctx.back, list)],
     settings: [bwBtn, sizeCtl],
   });
