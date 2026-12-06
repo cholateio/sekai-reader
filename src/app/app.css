@@ -134,9 +134,6 @@ a.ev { color: inherit; text-decoration: none; }
   background: var(--banner) center / cover no-repeat; opacity: .32;
   -webkit-mask-image: linear-gradient(to left, #000 35%, transparent); mask-image: linear-gradient(to left, #000 35%, transparent);
 }
-/* First line of the head: unit name, and ☆ 收藏 at the far end (a chip, filled when on). */
-.evtop { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; }
-.fav-btn { min-height: 36px; }
 .evunit { margin: 0; font-size: 13px; color: var(--muted); }
 .evtitle { margin: 2px 0 4px; font-family: var(--font-display); font-weight: 700; font-size: clamp(26px, 8vw, 38px); line-height: 1.25; color: var(--ink); text-wrap: balance; overflow-wrap: anywhere; }
 .evmeta { margin: 2px 0 0; display: flex; flex-wrap: wrap; gap: 0 14px; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
@@ -229,7 +226,12 @@ a.drawer-item { text-decoration: none; color: inherit; }
 
 /* Event page: way back to the library above the title; missing pages: the ways out as buttons. */
 .back-link { display: inline-flex; align-items: center; min-height: 44px; margin-top: 6px; font-size: 13.5px; color: var(--muted); text-decoration: none; }
-.back-link + .evhead { margin-top: 10px; }
+.back-link + .evhead, .backrow + .evhead { margin-top: 10px; }
+/* Back link and ☆ 收藏 on one line above the head, both in the back link's size and colour. */
+.backrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 6px; }
+.backrow .back-link { margin-top: 0; }
+.fav-btn { min-height: 44px; padding: 0 0 0 12px; border: 0; background: none; font: inherit; font-size: 13.5px; color: var(--muted); }
+.fav-btn[aria-pressed="true"] { color: var(--ink); }
 .missing-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 0; }
 .btn {
   display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border: 1px solid var(--line); border-radius: 999px;

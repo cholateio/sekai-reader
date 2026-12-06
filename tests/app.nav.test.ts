@@ -450,14 +450,16 @@ test('字級：閱讀頁側邊欄在黑白下面有「小｜中｜大」，預�
 test('收藏：活動頁與主線章節頁的按鈕切換並記住；壞掉的儲存值當作沒有收藏', () => {
   const m = { bg: [], sd: [], episodes: [] };
   const root = mount(viewEvent(173, m));
-  const btn = root.querySelector('.evhead .fav-btn') as HTMLButtonElement;
+  const btn = root.querySelector('.backrow .fav-btn') as HTMLButtonElement;
+  expect(root.querySelector('.evhead .fav-btn')).toBeNull(); // outside the banner (owner, 2026-12-07)
+  expect(btn.previousElementSibling!.matches('a.back-link')).toBe(true);
   expect([btn.textContent, btn.getAttribute('aria-pressed')]).toEqual(['☆ 收藏', 'false']);
   btn.click();
   expect([btn.textContent, btn.getAttribute('aria-pressed')]).toEqual(['★ 已收藏', 'true']);
   expect(prefs.get('fav', [])).toEqual([173]);
   expect((mount(viewEvent(173, m)).querySelector('.fav-btn') as HTMLElement).getAttribute('aria-pressed')).toBe('true');
   const main = MAINS[0];
-  (mount(viewEvent(main.id, m)).querySelector('.evhead .fav-btn') as HTMLElement).click();
+  (mount(viewEvent(main.id, m)).querySelector('.backrow .fav-btn') as HTMLElement).click();
   expect(favIds()).toEqual([main.id, 173]);
   (mount(viewEvent(173, m)).querySelector('.fav-btn') as HTMLElement).click();
   expect(isFav(173)).toBe(false);

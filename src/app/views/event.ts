@@ -17,19 +17,18 @@ export function castRow(e: EventInfo): HTMLElement | null {
 
 /** ☆ 收藏 toggle for an event or main-story chapter (favs.ts); the 收藏 tab of the library lists them. */
 function favButton(id: number): HTMLElement {
-  const btn = h('button', { class: 'chip fav-btn', type: 'button' });
+  const btn = h('button', { class: 'fav-btn', type: 'button' });
   const show = (on: boolean) => { btn.setAttribute('aria-pressed', String(on)); btn.textContent = on ? '★ 已收藏' : '☆ 收藏'; };
   btn.addEventListener('click', () => show(toggleFav(id)));
   show(isFav(id));
   return btn;
 }
 
-/** The first line of the head: what the story belongs to, and the favourite toggle at the other end. */
-const headTop = (label: string, id: number): HTMLElement => h('div', { class: 'evtop' }, h('p', { class: 'evunit' }, label), favButton(id));
-
-/** Back link above the head: to the 收藏 tab when the page was opened from it. */
-const backLink = (text: string, tab: 'library' | 'main'): HTMLElement =>
-  (openedFrom() === 'fav' ? libraryLink('back-link', '← 收藏', 'fav') : libraryLink('back-link', text, tab));
+/** The line above the head (owner, 2026-12-07: outside the banner, same size as the back link): the back link,
+ *  to the 收藏 tab when the page was opened from it, and the favourite toggle at the other end. */
+const backRow = (text: string, tab: 'library' | 'main', id: number): HTMLElement => h('div', { class: 'backrow' },
+  openedFrom() === 'fav' ? libraryLink('back-link', '← 收藏', 'fav') : libraryLink('back-link', text, tab),
+  favButton(id));
 
 /** outline: the event's official outline (outlines.ts), shown under the head; main stories show their own. */
 export function viewEvent(id: number, manifest: Manifest, outline = ''): HTMLElement[] {
@@ -60,12 +59,12 @@ export function viewEvent(id: number, manifest: Manifest, outline = ''): HTMLEle
   return [
     // No 上一期／下一期 in the drawer (owner, 2026-12-06): the links at the foot of the page are enough.
     ...siteHeader({ title: `第 ${e.id} 期`, sub: label }),
-    backLink('← 活動目錄', 'library'),
+    backRow('← 活動目錄', 'library', e.id),
     h('section', {
       class: banner ? 'evhead has-banner' : 'evhead',
       style: `--tone:${e.color || unitColor}` + (banner ? `;--banner:url("${banner}")` : ''),
     },
-      headTop(unitName, e.id),
+      h('p', { class: 'evunit' }, unitName),
       h('h1', { class: 'evtitle' }, e.name),
       h('p', { class: 'evmeta' }, h('span', {}, `${e.date} 開始`), h('span', {}, label)),
       castRow(e),
@@ -111,9 +110,9 @@ function viewMainStory(e: EventInfo, manifest: Manifest): HTMLElement[] {
   };
   return [
     ...siteHeader({ title: '主線劇情', sub: unitName }),
-    backLink('← 主線劇情', 'main'),
+    backRow('← 主線劇情', 'main', e.id),
     h('section', { class: 'evhead', style: `--tone:${e.color || unitColor}` },
-      headTop('主線劇情', e.id),
+      h('p', { class: 'evunit' }, '主線劇情'),
       h('h1', { class: 'evtitle' }, e.name),
       h('p', { class: 'evmeta' }, h('span', {}, `${e.eps.length} 話`)),
       castRow(e),
