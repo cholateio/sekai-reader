@@ -187,7 +187,8 @@ async function mangaChecks(page: Page, check: Check): Promise<void> {
     const outside: string[] = [];
     for (const bb of bbs) {
       const box = bb.closest('.pn, .inset') as HTMLElement; const br = box.getBoundingClientRect();
-      const st = parseFloat(box.style.getPropertyValue('--st')) || 0, sb = parseFloat(box.style.getPropertyValue('--sb')) || 0;
+      // Computed, not inline: a stacked pair half takes its slants from comic.css (@container), not its style attribute.
+      const cs = getComputedStyle(box), st = parseFloat(cs.getPropertyValue('--st')) || 0, sb = parseFloat(cs.getPropertyValue('--sb')) || 0;
       for (const g of bb.querySelectorAll('svg.bo path, svg.bo circle, svg.bo rect, svg.bo ellipse')) {
         const r = g.getBoundingClientRect(); const half = (parseFloat(g.getAttribute('stroke-width') || '0') || 0) / 2;
         if (r.left - half < br.left - 1 || r.right + half > br.right + 1 || r.top - half < br.top + st - 1 || r.bottom + half > br.bottom - sb + 1) {

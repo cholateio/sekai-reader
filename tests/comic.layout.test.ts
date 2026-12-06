@@ -7,6 +7,7 @@ import { syntheticBoard, syntheticEpisode } from './helpers';
 const ep = syntheticEpisode();
 const art = new StaticChibiArt('/sd');
 const withBg = () => renderComic(ep, syntheticBoard(), art, { bgUrl: id => `/bg/${id}.webp` });
+const withBgOf = (b: ReturnType<typeof syntheticBoard>) => renderComic(ep, b, art, { bgUrl: id => `/bg/${id}.webp` });
 const noBg = () => renderComic(ep, syntheticBoard(), art, { bgUrl: () => null });
 
 test('camFor 依類型給預設取景', () => {
@@ -136,6 +137,19 @@ test('pair 兩半各有背景與斜切', () => {
   expect(root.querySelectorAll('.pair .pn .bgl').length).toBe(2);
   for (const pn of root.querySelectorAll('.pair .pn')) expect((pn as HTMLElement).style.getPropertyValue('clip-path')).toContain('polygon(');
 });
+test('pair 兩半另備上下疊放用的斜切：第一半只有整列的頂邊斜切、最後一半只有整列的底邊斜切', () => {
+  const b = syntheticBoard();
+  const k = b.panels.findIndex(p => p.t === 'pair');
+  b.panels[k - 1].edge = 1;
+  b.panels[k].edge = -1;
+  b.panels.push({ t: 'talk', l: [] });   // a framed row under the pair, so its bottom edge slants
+  const [top, bottom] = [...withBgOf(b).querySelectorAll<HTMLElement>('.pair .pn')];
+  // The same slants a full-width row gets (edge 1 on top: 0 → 22px; edge -1 below: 0 → 22px from the left).
+  expect(top.style.getPropertyValue('--clip-s')).toBe('polygon(0 0px, 100% 22px, 100% calc(100% - 0px), 0 calc(100% - 0px))');
+  expect(bottom.style.getPropertyValue('--clip-s')).toBe('polygon(0 0px, 100% 0px, 100% calc(100% - 22px), 0 calc(100% - 0px))');
+  expect([top.style.getPropertyValue('--st-s'), top.style.getPropertyValue('--sb-s')]).toEqual(['22px', '0px']);
+  expect([bottom.style.getPropertyValue('--st-s'), bottom.style.getPropertyValue('--sbr-s')]).toEqual(['0px', '22px']);
+});
 test('inset 小格有自己的背景層', () => expect(withBg().querySelector('.inset .bgl')).not.toBeNull());
 test('pair 列（容器）在斜接縫下方整列往上疊', () => {
   const b = syntheticBoard(); b.panels.find(p => p.t === 'reveal')!.edge = 1;
@@ -187,4 +201,16 @@ test('半格與小格不帶整格類型的效果層', () => {
   const b = syntheticBoard(); b.panels.find(p => p.t === 'split')!.t = 'split';
   const root = withBg();
   for (const sub of root.querySelectorAll('.split .pn, .pair .pn, .inset')) expect(sub.querySelector('.fx-speed, .fx-focus, .fx-flash')).toBeNull();
+});
+
+test('重新排版時把格子高度進位到整數 px（小數高度會讓下面的接縫落在半像素上而變糊）', async () => {
+  const { refitComic } = await import('../src/render/comic');
+  const root = noBg();
+  document.body.replaceChildren(root);
+  const pns = [...root.querySelectorAll<HTMLElement>('.pw > .pn')];
+  pns.forEach((p, i) => { p.getBoundingClientRect = () => ({ height: i ? 200.4 : 230 } as DOMRect); });
+  refitComic(root);
+  expect(pns[0].style.minHeight).toBe('');
+  expect(pns[1].style.minHeight).toBe('201px');
+  document.body.replaceChildren();
 });

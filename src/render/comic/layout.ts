@@ -47,6 +47,18 @@ export function applyEdges(root: HTMLElement, S = 22, G = 10, INK = 2.5): void {
       // Per-corner bottom slant: figures run down to the clipped edge above where they stand (comic.css .at-*).
       pn.style.setProperty('--sbl', `${bl}px`);
       pn.style.setProperty('--sbr', `${br}px`);
+      // A pair's halves stack when the comic is narrow for its text size (comic.css @container): then the first
+      // half takes the row's whole top slant and the last its whole bottom slant, and the seam between is flat.
+      if (row.classList.contains('pair')) {
+        const i = parts.findIndex(x => x[0] === pn), last = parts.length - 1;
+        const [stl, str] = i === 0 ? [yTop(dt, 0), yTop(dt, 1)] : [0, 0];
+        const [sbl, sbr] = i === last ? [yBot(db, 0), yBot(db, 1)] : [0, 0];
+        pn.style.setProperty('--clip-s', `polygon(0 ${stl}px, 100% ${str}px, 100% calc(100% - ${sbr}px), 0 calc(100% - ${sbl}px))`);
+        pn.style.setProperty('--st-s', `${Math.max(stl, str)}px`);
+        pn.style.setProperty('--sb-s', `${Math.max(sbl, sbr)}px`);
+        pn.style.setProperty('--sbl-s', `${sbl}px`);
+        pn.style.setProperty('--sbr-s', `${sbr}px`);
+      }
     }
   });
 

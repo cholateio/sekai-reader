@@ -6,12 +6,13 @@ import { prefs } from '../src/app/storage';
 import { navLink, siteHeader, viewMissing } from '../src/app/views/common';
 import { applyTheme, resetThemeChoice } from '../src/app/theme';
 import { isLite, onLite, resetLiteChoice } from '../src/app/lite';
+import { resetTextSizeChoice, textSize } from '../src/app/textsize';
 
 const mount = (nodes: HTMLElement[]) => { document.body.replaceChildren(...nodes); return document.body; };
 const drawer = () => document.querySelector('.drawer') as HTMLElement;
 const open = () => (document.querySelector('.menu') as HTMLElement).click();
 
-beforeEach(() => { localStorage.clear(); resetThemeChoice(); resetLiteChoice(); document.body.className = ''; history.replaceState(null, '', '/'); });
+beforeEach(() => { localStorage.clear(); resetThemeChoice(); resetLiteChoice(); resetTextSizeChoice(); document.body.className = ''; history.replaceState(null, '', '/'); });
 afterEach(() => vi.unstubAllGlobals());
 
 test('pushRecent 去重置頂最多 5；recentList 全部列出並跳過索引沒有的話', () => {
@@ -407,4 +408,23 @@ test('活動頁：官方簡介放在標題區正下方、話數列表上方（�
 test('活動頁：沒有簡介時不留空段落', () => {
   const e = EVENTS[0];
   expect(document.body.appendChild(h('div', {}, viewEvent(e.id, { bg: [], sd: [], episodes: [] }))).querySelector('.outline')).toBeNull();
+});
+
+test('字級：閱讀頁側邊欄在黑白下面有「小｜中｜大」，預設中 14px；切換寫入偏好、套到漫畫字級；壞掉的舊值當中', () => {
+  prefs.set('textsize', 7 as unknown as string);
+  expect(textSize()).toBe('m');
+  const ep = syntheticEpisode();
+  mount(viewReader(ep, syntheticBoard(), { title: 't', sub: 's', back: '#event-1', manifest: { bg: [], sd: [], episodes: [ep.sid] }, next: null }));
+  const size = () => document.documentElement.style.getPropertyValue('--reader-size');
+  expect(size()).toBe('14px');
+  const seg = drawer().querySelector('[role="group"][aria-label="漫畫字級"]')!;
+  expect(seg.previousElementSibling!.getAttribute('aria-label')).toBe('黑白');
+  const btns = [...seg.querySelectorAll<HTMLButtonElement>('.seg-btn')];
+  expect(btns.map(b => [b.textContent, b.getAttribute('aria-pressed')])).toEqual([['小', 'false'], ['中', 'true'], ['大', 'false']]);
+  btns[2].click();
+  expect(size()).toBe('16px');
+  expect(prefs.get('textsize', '')).toBe('l');
+  expect(btns.map(b => b.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'true']);
+  btns[0].click();
+  expect(size()).toBe('13px');
 });

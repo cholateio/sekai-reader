@@ -186,6 +186,11 @@ a.drawer-item { text-decoration: none; color: inherit; }
 .drawer-item small { font-family: var(--font-mono); font-size: 11.5px; color: var(--muted); flex: none; }
 .drawer-item.na { color: var(--muted); }
 .drawer-item .hint { margin-left: 8px; }
+/* 字級 小｜中｜大 (textsize.ts): one row, three segments, the chosen one filled like a switch that is on. */
+.drawer-item.seg .seg-btns { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; flex: none; }
+.seg-btn { min-width: 44px; min-height: 32px; border: 0; background: none; color: inherit; font: inherit; font-size: 14px; }
+.seg-btn + .seg-btn { border-left: 1px solid var(--line); }
+.seg-btn[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
 .drawer-label { margin: 10px 4px 0; font-family: var(--font-mono); font-size: 11.5px; color: var(--muted); }
 .drawer-sep { border: 0; border-top: 1px solid var(--line); margin: 8px 0; width: 100%; }
 .drawer-item .switch { width: 34px; height: 20px; border-radius: 999px; background: var(--line); position: relative; flex: none; transition: background .15s; }

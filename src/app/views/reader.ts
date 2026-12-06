@@ -1,13 +1,14 @@
 import { StaticChibiArt } from '../../art/StaticChibiArt';
 import { SpineChibiArt } from '../../art/SpineChibiArt';
 import { isLite, onLite } from '../lite';
-import { renderComic } from '../../render/comic';
+import { refitComic, renderComic } from '../../render/comic';
 import type { UnitFlavor } from '../../render/comic/flavor';
 import { h } from '../../render/dom';
 import type { Episode } from '../../scenario/types';
 import type { Storyboard } from '../../storyboard/types';
 import type { Manifest } from '../load';
 import { prefs } from '../storage';
+import { TEXT_PX, textSize, textSizeControl } from '../textsize';
 import { navLink, pageSignal, siteHeader } from './common';
 
 export interface ReaderCtx {
@@ -28,11 +29,8 @@ export interface ReaderCtx {
   unit?: UnitFlavor | null;
 }
 
-// Fixed reading size (user, 2026-11-02: smaller text, no Aa control); older stored sizes are ignored.
-const READER_SIZE = 14;
-
 export function applyPrefs(): void {
-  document.documentElement.style.setProperty('--reader-size', `${READER_SIZE}px`);
+  document.documentElement.style.setProperty('--reader-size', `${TEXT_PX[textSize()]}px`);
   document.body.classList.toggle('bw', prefs.get('bw', false));
 }
 
@@ -61,11 +59,21 @@ export function viewReader(ep: Episode, board: Storyboard, ctx: ReaderCtx): HTML
       applyPrefs();
     },
   }, h('span', {}, '黑白'), h('i', { class: 'switch', 'aria-hidden': 'true' }));
+  // A new size reflows the comic: keep the line at the top of the screen where it was (the page grows or shrinks
+  // above it otherwise), and redraw the outlines, whose width watcher does not see a change of height.
+  const sizeCtl = textSizeControl(() => {
+    const top = (document.querySelector('.site-header')?.getBoundingClientRect().bottom ?? 0) + 1;
+    const anchor = [...body.querySelectorAll<HTMLElement>('[data-r]')].find(el => el.getBoundingClientRect().bottom > top);
+    const before = anchor?.getBoundingClientRect().top;
+    applyPrefs();
+    refitComic(body);
+    if (anchor && before !== undefined) window.scrollBy(0, anchor.getBoundingClientRect().top - before);
+  });
   const list = ctx.main ? '主線的話數列表' : '這期的話數列表';
   const header = siteHeader({
     title: ctx.title, sub: ctx.sub, progress: true,
     items: [navLink(ctx.back, list)],
-    settings: [bwBtn],
+    settings: [bwBtn, sizeCtl],
   });
 
   // End of the episode: a 「完」 mark, then the next episode as one full-width row (or why there is none).

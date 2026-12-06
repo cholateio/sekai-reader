@@ -23,10 +23,13 @@
 }
 .comic .bb .bo { position: absolute; z-index: -1; overflow: visible; pointer-events: none; }
 /* Speakers without a figure (side characters, 「？？？」, crowds) are named on a plate sitting on the outline. */
-.comic .bb.named { margin-top: 17px; padding-top: 13px; }
+/* Scaled by the reader's text size, not em: .big/.huge/.small/.phone bubbles change their own font size, and the
+   plate must not grow with them. Exact ratios of the 14px design (17px, 13px, plate 12px at -14px), so 中 is
+   unchanged; a rounded factor shifted every later row by a fraction of a pixel and blurred the seams. */
+.comic .bb.named { margin-top: calc(var(--reader-size, 14px) * 17 / 14); padding-top: calc(var(--reader-size, 14px) * 13 / 14); }
 .comic .bb .np {
-  position: absolute; left: 12px; top: -14px; padding: 1px 8px; border-radius: 5px; border: 1.5px solid var(--line-ink);
-  background: #7b8496; color: #fff; font: 700 12px/1.5 var(--font-body); white-space: nowrap; letter-spacing: .04em;
+  position: absolute; left: 12px; top: calc(var(--reader-size, 14px) * -1); padding: 1px 8px; border-radius: 5px; border: 1.5px solid var(--line-ink);
+  background: #7b8496; color: #fff; font: 700 calc(var(--reader-size, 14px) * 12 / 14)/1.5 var(--font-body); white-space: nowrap; letter-spacing: .04em;
 }
 .comic .bb .np.own { background: var(--plate); color: #1b2130; }
 /* Room for the outline outside the text box: ~3px frame on top, tail (12px) and stroke below. */
@@ -186,6 +189,30 @@
 }
 .comic .inset .bb { max-width: 100%; }
 .comic .inset > :not(.bgl):not(.fxl) { position: relative; z-index: 1; }
+/* Text size (src/app/textsize.ts, owner 2026-12-06): the crowded panels change layout when the comic is narrow for
+   its text, measured in em of that text, so a larger size and a narrower screen reach the same layouts: a comic
+   under 344px at 13px (小, a 360px phone), 371px at 14px (中, 360–390px phones), 424px at 16px (大, 412px too). */
+.comic { container: comic / inline-size; }
+@container comic (width < 26.5em) {
+  /* Close-up: the figure gives the bubbles room (the Spine canvas scales with the image). */
+  .comic .cc-lg .sd { width: 120px; }
+  .comic .cc-lg .circle { width: 80px; height: 80px; font-size: 24px; }
+  .comic .cc-lg .circle.long { font-size: 18px; }
+  .comic .cc-lg .circle.xlong { font-size: 14px; }
+  /* Pair: the halves stack, a seam of 10px paper between them; slants swap to the stacked set (layout.ts). */
+  .comic .pair { grid-template-columns: 1fr; row-gap: 15px; }
+  .comic .pair .pw > .pn {
+    min-height: 160px; clip-path: var(--clip-s) !important;
+    --st: var(--st-s) !important; --sb: var(--sb-s) !important; --sbl: var(--sbl-s) !important; --sbr: var(--sbr-s) !important;
+  }
+  /* Inset: the big frame's captions and bubbles take the full width; under them its figures keep standing on the
+     bottom edge at the left and the small frame sits beside them, at least 10em wide. */
+  .comic .inset-pn { grid-template-columns: auto minmax(10em, 1fr); row-gap: 10px; }
+  .comic .inset-main { display: contents; }
+  .comic .inset-main > :not(.stage) { grid-column: 1 / -1; }
+  .comic .inset-main > .stage { grid-column: 1; align-self: end; }
+  .comic .inset { grid-column: 2; }
+}
 /* Full-panel effect layers (.fx-*) sit above the background, below figures and bubbles. */
 .comic .fxl { position: absolute; inset: 0; pointer-events: none; z-index: 0; }
 .comic .bgl.dark { opacity: .35; }
