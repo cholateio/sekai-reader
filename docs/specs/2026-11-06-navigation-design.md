@@ -164,5 +164,5 @@ owner 原話：「搜尋系統太複雜了，你都有搜尋列，怎麼還放�
 - **2026-11-15 十二修**（owner 看過 SEO 現況後選擇：「先不衝搜尋排名，只做讓粉絲之間好分享」）：
   - `index.html` 加 Open Graph／Twitter 卡片：一張全站共用的預覽圖 `og.png`（1200×630，原創圖，不含遊戲素材，標「非官方粉絲專案」）。爬蟲不跑 JS、也不看 `#` 之後的路由，所以分享任何一頁都是同一張卡。
   - 分頁標題跟著頁面：目錄只有站名；活動頁「穗波6箱 活動名｜站名」；閱讀頁「穗波6箱 第 N 話 話名｜站名」。
-  - favicon 沿用 cholate-blog 的紙色圓盤＋墨色環線，字母改 S；另有 180px 的 apple-touch-icon。
+  - favicon 沿用 cholate-blog 的紙色圓盤＋墨色環線，字母改 S；另有 180px 的 apple-touch-icon。加到主畫面時的名稱固定為「SEKAI劇情」（`apple-mobile-web-app-title`、`application-name`；owner 2026-12-06 指定），不跟著頁面標題變。
   - 不做：改路徑式路由、預先產生靜態頁、sitemap、robots.txt（不追求搜尋曝光）。
