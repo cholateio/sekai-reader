@@ -184,3 +184,65 @@ test('WebGL 掉了：換回靜態圖的人物不再隱藏', async () => {
   expect(t.host.querySelector('img.sd')).toBe(t.img);
   expect(t.host.classList.contains('wait')).toBe(false);
 });
+
+// Zero-copy hand-over (OffscreenCanvas -> bitmaprenderer): jsdom has neither, so both are faked here.
+function fakeHandOver(alpha: number, chromium = true) {
+  const log = { transfers: 0, shown: 0, copies: 0 };
+  class Off extends EventTarget { constructor(public width: number, public height: number) { super(); } transferToImageBitmap() { log.transfers++; return {}; } }
+  class Bitmap { transferFromImageBitmap() { log.shown++; } }
+  vi.stubGlobal('OffscreenCanvas', Off);
+  vi.stubGlobal('ImageBitmapRenderingContext', Bitmap);
+  if (chromium) vi.stubGlobal('navigator', { userAgentData: {} });
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (this: HTMLCanvasElement, kind: string) {
+    if (kind === 'bitmaprenderer') return new Bitmap();
+    // The 16px probe reads back what the hand-over showed; figure canvases only get drawImage in the 2D copy.
+    const probe = this.width === 16;
+    return { clearRect() {}, drawImage() { if (!probe) log.copies++; }, getImageData: () => ({ data: new Uint8ClampedArray(16 * 16 * 4).fill(alpha) }) };
+  } as never);
+  return log;
+}
+async function shown() {
+  const p = createPlayer(SRC, new Map());
+  await Promise.resolve();
+  h.binary[0].ok();
+  const player = await p;
+  const t = target();
+  player.attach(t);
+  await tick();
+  ioCallback!([{ target: t.host, isIntersecting: true }]);
+  await tick();
+  return { player, t };
+}
+
+test('瀏覽器支援時每一幀以 ImageBitmap 交給人物的畫布，不做 2D 複製', async () => {
+  const log = fakeHandOver(255);
+  const { player, t } = await shown();
+  expect(h.canvas).toBeInstanceOf(OffscreenCanvas);
+  expect(t.host.querySelector('canvas.sd')).not.toBeNull();
+  expect(log.transfers).toBeGreaterThan(0);
+  expect(log.shown).toBe(log.transfers);
+  expect(log.copies).toBe(0);
+  // The shared canvas takes the figure's size: the bitmap is the whole canvas.
+  expect(h.canvas!.width).toBe(t.host.querySelector('canvas')!.width);
+  player.dispose();
+});
+
+test('交出去的第一幀是空的：整頁改回 2D 複製，人物照樣畫出來', async () => {
+  const log = fakeHandOver(0);
+  const { player, t } = await shown();
+  expect(log.transfers).toBe(1);
+  expect(log.copies).toBeGreaterThan(0);
+  expect(t.host.querySelector('canvas.sd')).not.toBeNull();
+  expect(h.canvas!.width).toBeGreaterThan(t.host.querySelector('canvas')!.width);   // back to the largest figure's size
+  player.dispose();
+});
+
+test('不是 Chromium（沒有 navigator.userAgentData）：維持 2D 複製，不走 ImageBitmap', async () => {
+  const log = fakeHandOver(255, false);
+  const { player, t } = await shown();
+  expect(h.canvas).toBeInstanceOf(HTMLCanvasElement);
+  expect(log.transfers).toBe(0);
+  expect(log.copies).toBeGreaterThan(0);
+  expect(t.host.querySelector('canvas.sd')).not.toBeNull();
+  player.dispose();
+});

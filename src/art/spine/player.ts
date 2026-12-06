@@ -28,8 +28,12 @@
  *************************************************************************/
 // The minifier drops the runtime's own header; the notice above (/*! is kept) is the copy its terms require.
 // The only module that imports spine-webgl; SpineChibiArt loads it with a dynamic import after the first paint.
-// One hidden WebGL canvas renders every chibi in turn and each frame is copied into that figure's own 2D canvas:
-// iOS caps live WebGL contexts, so the page never holds more than one. Only figures on screen advance, at 30 fps.
+// One hidden WebGL canvas renders every chibi in turn and each frame goes to that figure's own canvas: iOS caps
+// live WebGL contexts, so the page never holds more than one. Only figures on screen advance, at 30 fps.
+// The frame is handed over as an ImageBitmap (OffscreenCanvas -> bitmaprenderer) where the browser can: drawImage
+// from a WebGL canvas into a small 2D canvas reads the pixels back from the GPU on every frame, which was 21% of
+// the main thread with three figures on screen and heated phones (owner's Pixel, 2026-12-06). Other browsers
+// (see bitmapHandOver) keep the 2D copy.
 import {
   AnimationState, AnimationStateData, AssetManager, AtlasAttachmentLoader, ManagedWebGLRenderingContext, SceneRenderer,
   Skeleton, SkeletonBinary, Vector2, type SkeletonData, type TextureAtlas,
@@ -51,7 +55,7 @@ export const HEADROOM = 0.03;
 
 interface SetData { data: SkeletonData; stateData: AnimationStateData; pma: boolean; anims: string[] }
 interface Figure {
-  t: ChibiTarget; canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D; w: number; h: number;
+  t: ChibiTarget; canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D | ImageBitmapRenderingContext; w: number; h: number;
   skeleton: Skeleton; state: AnimationState; pma: boolean;
   cam: { x: number; y: number; zoom: number };
   once: string; idle: string; shown: boolean; visible: boolean;
@@ -61,16 +65,35 @@ const promise = <T>(f: (ok: (v: T) => void, err: (e: unknown) => void) => void) 
 /** SpineChibiArt hides the static image while the animation loads; a figure that will not animate shows it. */
 const reveal = (t: ChibiTarget) => t.host.classList.remove(WAIT);
 const CHARACTER = /^v2_sd_\d{2}/;
+/** Whether frames can leave the WebGL canvas as ImageBitmaps (no GPU read-back). Chromium only for now
+ *  (navigator.userAgentData exists nowhere else): the hand-over was never run on a real iPhone, where the 2D copy
+ *  is proven (owner 2026-12-06). Drop the userAgentData test once Safari is checked on a device. */
+const bitmapHandOver = () => 'userAgentData' in navigator && typeof OffscreenCanvas === 'function'
+  && 'transferToImageBitmap' in OffscreenCanvas.prototype && typeof ImageBitmapRenderingContext === 'function';
 
 /** signal: the page's lifetime; abort frees the WebGL context even while the skeleton is still loading. */
 export async function createPlayer(src: ChibiSource, kinds: Map<string, Kind>, framing = { upper: UPPER, headroom: HEADROOM }, signal?: AbortSignal): Promise<ChibiPlayer> {
   if (signal?.aborted) throw new Error('page left before the chibi player started');
-  const gl_canvas = document.createElement('canvas');
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  gl_canvas.width = Math.ceil(WIDTH.lg * dpr);
-  gl_canvas.height = Math.ceil(WIDTH.lg * ASPECT * dpr);
-  // Throws without WebGL; SpineChibiArt then keeps the static images.
-  const context = new ManagedWebGLRenderingContext(gl_canvas, { alpha: true, premultipliedAlpha: true, preserveDrawingBuffer: true });
+  const W0 = Math.ceil(WIDTH.lg * dpr), H0 = Math.ceil(WIDTH.lg * ASPECT * dpr);
+  const config = { alpha: true, premultipliedAlpha: true };
+  let gl_canvas: HTMLCanvasElement | OffscreenCanvas | null = null;
+  let made: ManagedWebGLRenderingContext | null = null;
+  if (bitmapHandOver()) {
+    // A browser may have OffscreenCanvas without WebGL on it (no context, or a throw): then the 2D copy is used.
+    try { gl_canvas = new OffscreenCanvas(W0, H0); made = new ManagedWebGLRenderingContext(gl_canvas as unknown as HTMLCanvasElement, config); }
+    catch { made = null; }
+    if (!made?.gl) { gl_canvas = null; made = null; }
+  }
+  let bitmap = !!made;
+  if (!gl_canvas || !made) {
+    gl_canvas = document.createElement('canvas');
+    gl_canvas.width = W0;
+    gl_canvas.height = H0;
+    // Throws without WebGL; SpineChibiArt then keeps the static images.
+    made = new ManagedWebGLRenderingContext(gl_canvas, { ...config, preserveDrawingBuffer: true });
+  }
+  const context = made, glc = gl_canvas;
   const gl = context.gl;
   // Filled in below; dispose may run before either exists (a constructor that throws, an early abort).
   const parts: { renderer?: SceneRenderer; assets?: AssetManager } = {};
@@ -97,7 +120,7 @@ export async function createPlayer(src: ChibiSource, kinds: Map<string, Kind>, f
   };
   // A lost context ends the player for this page: every figure goes back to its static image. Registered before
   // the first await so a loss during the skeleton download is not missed.
-  gl_canvas.addEventListener('webglcontextlost', () => {
+  glc.addEventListener('webglcontextlost', () => {
     lost = true;
     for (const f of figures.splice(0)) {
       if (f.canvas.parentNode) f.canvas.replaceWith(f.t.img);
@@ -109,7 +132,7 @@ export async function createPlayer(src: ChibiSource, kinds: Map<string, Kind>, f
 
   let renderer: SceneRenderer, assets: AssetManager;
   try {
-    renderer = parts.renderer = new SceneRenderer(gl_canvas, context, true);
+    renderer = parts.renderer = new SceneRenderer(glc as HTMLCanvasElement, context, true);
     assets = parts.assets = new AssetManager(context, `${src.base}/`);
   } catch (e) { dispose(); throw e; }
 
@@ -147,7 +170,36 @@ export async function createPlayer(src: ChibiSource, kinds: Map<string, Kind>, f
   });
   io = observer;
 
+  // The hand-over is checked once, on the first frame of the page: a browser where it shows nothing (untested
+  // engines) goes back to the 2D copy for every figure instead of leaving empty boxes.
+  let proven = false;
+  const drawn = (c: HTMLCanvasElement): boolean => {
+    const probe = document.createElement('canvas');
+    probe.width = probe.height = 16;
+    const x = probe.getContext('2d');
+    if (!x) return false;
+    x.drawImage(c, 0, 0, 16, 16);
+    return x.getImageData(0, 0, 16, 16).data.some((v, i) => i % 4 === 3 && v > 0);
+  };
+  /** Gives the figure a 2D canvas and repaints it; later figures get one in attach. Always true. */
+  const fallBack = (f: Figure): true => {
+    bitmap = false;
+    glc.width = W0;   // the 2D copy reads each figure from the bottom of a canvas big enough for the largest
+    glc.height = H0;
+    for (const g of figures) {
+      const canvas = g.canvas.cloneNode() as HTMLCanvasElement, ctx = canvas.getContext('2d');
+      if (!ctx) continue;
+      if (g.canvas.parentNode) g.canvas.replaceWith(canvas);
+      g.canvas = canvas;
+      g.ctx = ctx;
+    }
+    frame(f);
+    return true;
+  };
+
   function frame(f: Figure) {
+    // Handed-over bitmaps are the whole canvas, so it takes the figure's size (sizes rarely mix on one screen).
+    if (bitmap && (glc.width !== f.w || glc.height !== f.h)) { glc.width = f.w; glc.height = f.h; }
     gl.viewport(0, 0, f.w, f.h);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
@@ -158,9 +210,15 @@ export async function createPlayer(src: ChibiSource, kinds: Map<string, Kind>, f
     renderer.begin();
     renderer.drawSkeleton(f.skeleton, f.pma);
     renderer.end();
-    f.ctx.clearRect(0, 0, f.w, f.h);
+    if (bitmap && f.ctx instanceof ImageBitmapRenderingContext) {
+      f.ctx.transferFromImageBitmap((glc as OffscreenCanvas).transferToImageBitmap());
+      if (!proven) proven = drawn(f.canvas) || fallBack(f);
+      return;
+    }
+    const ctx = f.ctx as CanvasRenderingContext2D;
+    ctx.clearRect(0, 0, f.w, f.h);
     // WebGL's origin is bottom-left: the viewport sits at the bottom of the shared canvas.
-    f.ctx.drawImage(gl_canvas, 0, gl_canvas.height - f.h, f.w, f.h, 0, 0, f.w, f.h);
+    ctx.drawImage(glc, 0, glc.height - f.h, f.w, f.h, 0, 0, f.w, f.h);
   }
 
   let last = 0;
@@ -211,7 +269,7 @@ export async function createPlayer(src: ChibiSource, kinds: Map<string, Kind>, f
         canvas.className = 'sd';
         canvas.setAttribute('role', 'img');
         canvas.setAttribute('aria-label', t.img.alt);
-        const ctx = canvas.getContext('2d');
+        const ctx = bitmap ? canvas.getContext('bitmaprenderer') : canvas.getContext('2d');
         if (!ctx) { reveal(t); return; }
         const skeleton = new Skeleton(set.data);
         if (mirrored(t.req.side, chibi, src.noflip)) skeleton.scaleX = -1;
