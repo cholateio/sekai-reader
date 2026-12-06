@@ -73,6 +73,11 @@ function aimOf(bb: HTMLElement): Aim | undefined {
 
 /** (Re)draws every bubble outline under `root` from its current layout size; zero-size bubbles are skipped. */
 export function fitBubbles(root: ParentNode, opts: FitOpts = {}): void {
+  // A name plate wider than its bubble stuck out past it and was cut by the frame (「年幼的一歌」 on 「嗯！」): the
+  // bubble is at least as wide as its plate plus the 12px the plate sits in from each end. All widths are read
+  // before any is written, so this costs one layout, not one per bubble.
+  const plates = [...root.querySelectorAll<HTMLElement>('.bb > .np')].map(np => [np.parentElement!, np.offsetWidth] as const);
+  for (const [bb, w] of plates) if (w) bb.style.minWidth = `min(${w + 24}px, 100%)`;
   for (const bb of root.querySelectorAll<HTMLElement>('.bb')) {
     const svg = bb.querySelector<SVGSVGElement>('svg.bo');
     if (!svg) continue;

@@ -268,6 +268,7 @@
 .comic .bgl { filter: blur(var(--blur, 0px)) saturate(1.1); }
 body.bw .comic .bgl { filter: blur(var(--blur, 0px)) grayscale(1) contrast(1.06); }
 body.bw .comic .sd { filter: grayscale(1) contrast(1.06) drop-shadow(0 2px 3px rgba(0, 0, 0, .35)); }
+body.bw .comic .bb .np.own { background: #7b8496; color: #fff; }
 .comic.has-unit .cap { background: linear-gradient(90deg, var(--line-ink) 0 82%, var(--unit) 82% 100%); padding-right: 22px; }
 .comic .glyph {
   position: absolute; right: 14px; bottom: 12px; z-index: 3; pointer-events: none; font-size: 22px; line-height: 1;

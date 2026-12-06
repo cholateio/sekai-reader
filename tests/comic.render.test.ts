@@ -335,3 +335,15 @@ test('獨白格不畫人物，所以說話者（主要角色也一樣）掛名�
   expect(pn.querySelector('.cc')).toBeNull();
   expect([...pn.querySelectorAll('.bb')].map(bb => bb.querySelector('.np')?.textContent ?? null)).toEqual(['一歌', null, '咲希']);
 });
+
+test('「年幼的一歌」的名牌也用一歌的代表色；沒有小人的特寫格不畫臉紅', () => {
+  const young = structuredClone(ep);
+  const b = syntheticBoard();
+  const close = b.panels.find(x => x.t === 'close')!;
+  young.lines.find(l => l.r === close.l![0])!.who = '年幼的一歌';
+  close.fx = 'blush';
+  const pn = renderComic(young, b, art, opts).querySelector('.closeup')!;
+  expect(pn.classList.contains('nofig')).toBe(true);
+  expect(pn.querySelector<HTMLElement>('.np.own')!.style.getPropertyValue('--plate')).toBe(plateColor(resolveCharacter('一歌')!.color));
+  expect(pn.querySelector('.blush')).toBeNull();
+});

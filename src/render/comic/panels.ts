@@ -107,7 +107,8 @@ function namePlates(box: HTMLElement) {
     bb.classList.add('named');
     const np = h('span', { class: 'np' }, text);
     // A main character's plate takes their colour, softened; merged and side speakers keep the grey of comic.css.
-    const color = resolveCharacter(text)?.color;
+    // 「年幼的一歌」 is still 一歌: a younger or other self named as 「…的＋name」 takes the same colour.
+    const color = (resolveCharacter(text) ?? resolveCharacter(/的([^的、]+)$/.exec(text)?.[1] ?? ''))?.color;
     if (color) { np.classList.add('own'); np.style.setProperty('--plate', plateColor(color)); }
     bb.prepend(np);   // first, so a screen reader says who before what
   }
@@ -142,7 +143,8 @@ export function buildPanel(p: Panel, ctx: PanelCtx): HTMLElement {
       const fig = chip(ctx, L[0], 'l', 'lg');
       const el = pn(`closeup${fig ? '' : ' nofig'}${tone}`, fig, bubbles(ctx, p, L, '', 'l'));
       el.style.setProperty('--hue', colorOf(L[0]?.who ?? ''));
-      if (p.fx === 'blush') el.append(h('span', { class: 'fx blush', 'aria-hidden': 'true' }, '///'));
+      // The marks sit on the figure's cheek; without a figure they would land on the bubble text.
+      if (p.fx === 'blush' && fig) el.append(h('span', { class: 'fx blush', 'aria-hidden': 'true' }, '///'));
       return el;
     }
     case 'pop': {

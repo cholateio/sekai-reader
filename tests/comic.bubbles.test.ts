@@ -144,3 +144,14 @@ test('fitBubbles：特寫格與拍點格的小人在旁邊，尾巴維持固定�
   fitBubbles(r3);
   expect(tip(r3)[1]).toBeLessThanOrEqual(95 - 2 + 0.01);
 });
+
+test('fitBubbles：名牌比對話框寬時，對話框加寬到容得下名牌（不超過所在欄寬）', () => {
+  const bb = bubble(line, 'r', 'round');
+  const np = h('span', { class: 'np' }, '年幼的一歌');
+  Object.defineProperty(np, 'offsetWidth', { value: 96 });
+  bb.prepend(np);
+  const plain = bubble(line, 'l', 'round');
+  fitBubbles(h('div', {}, bb, plain));
+  expect(bb.style.minWidth).toBe('min(120px, 100%)');
+  expect(plain.style.minWidth).toBe('');
+});
