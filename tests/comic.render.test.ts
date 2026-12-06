@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import { StaticChibiArt } from '../src/art/StaticChibiArt';
 import { renderComic } from '../src/render/comic';
+import { plateColor, resolveCharacter } from '../src/data/characters';
 import { speakerSide } from '../src/render/comic/bubbles';
 import { autoBoard } from '../src/storyboard/auto';
 import { syntheticBoard, syntheticEpisode } from './helpers';
@@ -28,6 +29,7 @@ test('主角是小人圖；配角沒有圖，名字掛在對話框名牌上', ()
   expect(root.querySelector('.circle')).toBeNull();
   const plates = [...root.querySelectorAll('.bb.named .np')];
   expect(plates.map(e => e.textContent)).toContain('真堂');
+  expect(plates.find(e => e.textContent === '真堂')!.classList.contains('own')).toBe(false);
   expect(plates.every(e => !e.hasAttribute('data-r'))).toBe(true);
   expect(root.querySelector('.cc[data-who="真堂"]')).toBeNull();
 });
@@ -61,6 +63,10 @@ test('規則分鏡也能渲染', () => {
 test('心聲格去掉括號、思考框點線', () => {
   const el = render().querySelector('[data-r="4"]')!;
   expect(el.querySelector('.np')?.textContent).toBe('一歌');
+  // A main character's plate is tinted with their own colour; a side character's keeps the stylesheet grey.
+  const np = el.querySelector<HTMLElement>('.np')!;
+  expect(np.classList.contains('own')).toBe(true);
+  expect(np.style.getPropertyValue('--plate')).toBe(plateColor(resolveCharacter('一歌')!.color));
   expect([...el.childNodes].filter(n => !(n instanceof HTMLElement && n.classList.contains('np'))).map(n => n.textContent).join(''))
     .toBe('說不定今天能把副歌寫完……');
 });
@@ -143,7 +149,7 @@ test('inset 只有兩句（合成分鏡）時大小格各一句', () => {
   const el = render().querySelector('.pn.inset-pn')!;
   const small = el.querySelector('.inset')!;
   expect(small.querySelector('[data-r]')!.getAttribute('data-r')).toBe('2');
-  expect(el.querySelectorAll(':scope > .bubbles [data-r]').length).toBe(1);
+  expect(el.querySelectorAll(':scope > .inset-main > .bubbles [data-r]').length).toBe(1);
   expect(small.querySelector('.cc')).not.toBeNull();
 });
 test('inset 三句時大格兩句、小格最後一句', () => {
@@ -151,7 +157,7 @@ test('inset 三句時大格兩句、小格最後一句', () => {
   const ins = b.panels.find(x => x.t === 'inset')!; ins.l = [1, 2, 3]; delete ins.shape;
   delete b.panels.find(x => x.t === 'close')!.l;
   const el = render(b).querySelector('.pn.inset-pn')!;
-  expect(el.querySelectorAll(':scope > .bubbles [data-r]').length).toBe(2);
+  expect(el.querySelectorAll(':scope > .inset-main > .bubbles [data-r]').length).toBe(2);
   expect(el.querySelector('.inset [data-r]')!.getAttribute('data-r')).toBe('3');
 });
 test('insert 有白霧與紙片', () => {

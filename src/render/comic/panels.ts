@@ -1,6 +1,6 @@
 import type { CharacterArt, ArtSize } from '../../art/CharacterArt';
 import { artRequest } from '../../art/CharacterArt';
-import { resolveCharacter, SIDE_COLOR } from '../../data/characters';
+import { plateColor, resolveCharacter, SIDE_COLOR } from '../../data/characters';
 import type { Episode, Line } from '../../scenario/types';
 import { stripParen } from '../../scenario/text';
 import type { Panel } from '../../storyboard/types';
@@ -105,7 +105,11 @@ function namePlates(box: HTMLElement) {
     prev = { el: bb, who };
     if (!text || run) continue;
     bb.classList.add('named');
-    bb.prepend(h('span', { class: 'np' }, text));   // first, so a screen reader says who before what
+    const np = h('span', { class: 'np' }, text);
+    // A main character's plate takes their colour, softened; merged and side speakers keep the grey of comic.css.
+    const color = resolveCharacter(text)?.color;
+    if (color) { np.classList.add('own'); np.style.setProperty('--plate', plateColor(color)); }
+    bb.prepend(np);   // first, so a screen reader says who before what
   }
 }
 
@@ -167,7 +171,9 @@ export function buildPanel(p: Panel, ctx: PanelCtx): HTMLElement {
       const big = L.slice(0, -1), last = L[L.length - 1];
       const small = h('div', { class: 'inset' }, bub(ctx, p, last, 'c'), h('div', { class: 'center' }, chip(ctx, last, 'c')));
       ctx.decorate(small, p, 2);
-      return pn(`inset-pn${tone}`, caps.map(c => h('span', { class: 'cap' }, c.text)), bubbles(ctx, p, big), stage(ctx, big), small);
+      // Two grid columns (comic.css): the inset is in flow so the panel grows to hold it and nothing sits under it.
+      const main = h('div', { class: 'inset-main' }, caps.map(c => h('span', { class: 'cap' }, c.text)), bubbles(ctx, p, big), stage(ctx, big));
+      return pn(`inset-pn${tone}`, main, small);
     }
     case 'split':
       return h('div', { class: 'split' }, L.map((x, k) => {

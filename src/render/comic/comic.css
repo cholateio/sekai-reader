@@ -28,6 +28,7 @@
   position: absolute; left: 12px; top: -14px; padding: 1px 8px; border-radius: 5px; border: 1.5px solid var(--line-ink);
   background: #7b8496; color: #fff; font: 700 12px/1.5 var(--font-body); white-space: nowrap; letter-spacing: .04em;
 }
+.comic .bb .np.own { background: var(--plate); color: #1b2130; }
 /* Room for the outline outside the text box: ~3px frame on top, tail (12px) and stroke below. */
 .comic .bb { margin-block: 5px 15px; }
 .comic .bb-cloud { margin-block: 9px 20px; }
@@ -172,9 +173,13 @@
 .comic .pair .pn { min-height: 200px; justify-content: space-between; }
 .comic .pair .stage-r { justify-content: flex-end; }
 .comic .inset-pn { min-height: 260px; }
-.comic .inset-pn > .bubbles, .comic .inset-pn > .stage { max-width: 54%; }
+/* The inset is a grid item, not an overlay: an overlay taller than the panel was cut at the panel's top edge, and
+   it covered the right edge of the big frame's bubbles. */
+.comic .inset-pn { display: grid; grid-template-columns: minmax(0, 1fr) 46%; column-gap: 8px; }
+.comic .inset-main { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .comic .inset {
-  position: absolute; right: 10px; bottom: 10px; width: 46%; z-index: 2; overflow: hidden;
+  /* Offset, not a negative margin: the margin shifted the page by a fraction of a pixel and blurred the seams. */
+  position: relative; left: 4px; top: 4px; align-self: end; z-index: 2; overflow: hidden;
   /* 18px padding: bubble outlines extend up to ~16px past their text box and the frame clips (overflow hidden). */
   border: 2.5px solid var(--frame); background: var(--panel); padding: 18px; --pb: 18px; --sbl: 0px; --sbr: 0px; box-shadow: 4px 4px 0 var(--line-ink);
   display: flex; flex-direction: column; gap: 6px;
