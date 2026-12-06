@@ -137,7 +137,7 @@ a.ev { color: inherit; text-decoration: none; }
 /* First line of the head: unit name, and ☆ 收藏 at the far end (a chip, filled when on). */
 .evtop { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; }
 .fav-btn { min-height: 36px; }
-.ev .fav-mark { color: var(--accent); }
+.ev .fav-mark { color: var(--accent); font-size: 11px; margin-right: 5px; }
 .favs .fav-mark { display: none; } /* every row of the 收藏 tab is one */
 .evunit { margin: 0; font-size: 13px; color: var(--muted); }
 .evtitle { margin: 2px 0 4px; font-family: var(--font-display); font-weight: 700; font-size: clamp(26px, 8vw, 38px); line-height: 1.25; color: var(--ink); text-wrap: balance; overflow-wrap: anywhere; }

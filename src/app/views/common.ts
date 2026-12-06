@@ -42,14 +42,14 @@ export function navLink(href: string, label: string, extra?: HTMLElement | strin
   return h('a', { class: 'drawer-item', href }, h('span', {}, label), extra ? h('small', {}, extra) : null) as HTMLAnchorElement;
 }
 
-/** 「繼續閱讀」: the one episode last read (owner, 2026-12-06; the list of five was dropped). */
+/** 「最近閱讀」: the one episode last read (owner, 2026-12-06; the list of five was dropped). */
 function resumeLink(): HTMLElement[] {
   const r = lastRead();
   if (!r) return [];
   const ev = eventById.get(r.id);
   const ep = ev?.eps.find(x => x[0] === r.no);
   // Readers remember 「繪名5箱」, not event or episode titles; no progress figures (owner, 2026-11-07).
-  return [navLink(`#read-${r.id}-${r.no}`, '繼續閱讀', ev && ep ? `${eventShort(ev)} ${epName(ev, ep)}` : `${ev ? eventShort(ev) : `第 ${r.id} 期`} 第 ${r.no} 話`)];
+  return [navLink(`#read-${r.id}-${r.no}`, '最近閱讀', ev && ep ? `${eventShort(ev)} ${epName(ev, ep)}` : `${ev ? eventShort(ev) : `第 ${r.id} 期`} 第 ${r.no} 話`)];
 }
 
 /** Other fan sites, opened in a new tab without sending this site as the referrer (owner, 2026-12-05). */
@@ -70,7 +70,7 @@ export interface HeaderOpts {
   settings?: HTMLElement[];
   /** Adds the reading-progress hairline along the header's bottom edge (reader only). */
   progress?: boolean;
-  /** The reader: no 「繼續閱讀」, the episode on screen is the one being read. */
+  /** The reader: no 「最近閱讀」, the episode on screen is the one being read. */
   reading?: boolean;
 }
 
@@ -85,8 +85,8 @@ export function siteHeader(o: HeaderOpts = {}): HTMLElement[] {
   const drawer = h('nav', { class: 'drawer', id: 'site-drawer', 'aria-label': '選單', hidden: true },
     o.title ? h('div', { class: 'drawer-head' }, h('b', {}, o.title), o.sub ? h('span', {}, o.sub) : null) : null,
     // Three groups split by rules, no group titles (owner, 2026-12-06): where to go, settings, links that leave.
-    o.reading ? [] : resumeLink(),
     h('a', { class: 'drawer-item', 'data-go': 'library', href: '#library' }, '首頁'),
+    o.reading ? [] : resumeLink(),
     o.items ?? [],
     [h('hr', { class: 'drawer-sep' }), ...(o.settings ?? []), darkToggle(), liteToggle()],
     [h('hr', { class: 'drawer-sep' }), ...externalSection()]);

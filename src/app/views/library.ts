@@ -41,9 +41,10 @@ function storyRows(rows: EventInfo[], manifest: Manifest, meta: (e: EventInfo) =
     thumb(e, manifest),
     h('span', { class: 'main' },
       h('span', { class: 'nm' }, e.name),
-      h('span', { class: 'meta' }, meta(e), favs.has(e.id) ? h('span', { class: 'fav-mark', 'aria-label': '已收藏' }, '★') : null)),
+      h('span', { class: 'meta' }, meta(e))),
     na ? h('span', { class: 'na-tag' }, '尚未提供') : null,
-    h('span', { class: 'num' }, num(e)));
+    // A small star left of the number marks a favourite (owner, 2026-12-06).
+    h('span', { class: 'num' }, favs.has(e.id) ? h('span', { class: 'fav-mark', 'aria-label': '已收藏' }, '★') : null, num(e)));
   const na = (e: EventInfo) => !isReadable(manifest, e);
   if (later === 'keep') return rows.map(e => row(e, na(e)));
   const r = rows.filter(e => !na(e)).map(e => row(e, false)), l = rows.filter(na).map(e => row(e, true));

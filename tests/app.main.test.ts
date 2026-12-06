@@ -80,7 +80,7 @@ test('VS 章節頁依各團的世界分五段，每段 4 話', () => {
   expect([...root.querySelectorAll('.ep .no')].slice(0, 5).map(x => x.textContent)).toEqual(['1', '2', '3', '4', '1']);
 });
 
-test('閱讀頁與繼續閱讀用章名：「L/n 主線 第 1 章」，頁尾回到主線的話數列表', async () => {
+test('閱讀頁與最近閱讀用章名：「L/n 主線 第 1 章」，頁尾回到主線的話數列表', async () => {
   const sid = leo.eps[1][2];
   const ep = { ...syntheticEpisode(), sid };
   vi.stubGlobal('fetch', vi.fn(async (u: string) => u === '/manifest.json' ? Response.json(manifest([sid, leo.eps[2][2]]))
@@ -95,7 +95,7 @@ test('閱讀頁與繼續閱讀用章名：「L/n 主線 第 1 章」，頁尾回
   expect(app.querySelector('.drawer-head span')!.textContent).toBe('主線劇情 · Leo/need');
   pushRecent({ sid, id: leo.id, no: 2, title: leo.eps[1][1] });
   mount(siteHeader({ title: 'x' }));
-  expect(document.querySelector(`.drawer a[href="#read-${leo.id}-2"]`)!.textContent).toBe('繼續閱讀L/n 主線 第 1 章');
+  expect(document.querySelector(`.drawer a[href="#read-${leo.id}-2"]`)!.textContent).toBe('最近閱讀L/n 主線 第 1 章');
 });
 
 test('主線分頁有自己的網址；沒有提供的話顯示章名', async () => {

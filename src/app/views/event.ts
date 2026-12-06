@@ -2,7 +2,7 @@ import { h } from '../../render/dom';
 import { charsOf, eventById, eventLabel, isMain, neighbours, unitOf, vsWorld, type EpRef, type EventInfo, type MainGroup } from '../catalog';
 import { isFav, toggleFav } from '../favs';
 import { bannerUrl, isReadable, type Manifest } from '../load';
-import { libraryLink, navLink, openedFrom, siteFooter, siteHeader, viewMissing } from './common';
+import { libraryLink, openedFrom, siteFooter, siteHeader, viewMissing } from './common';
 
 const CAST_MAX = 8;
 
@@ -49,11 +49,6 @@ export function viewEvent(id: number, manifest: Manifest, outline = ''): HTMLEle
   const { prev, next } = neighbours(e.id);
   // A neighbour with nothing to read stays a link (its page lists the titles) but says so up front.
   const na = (x: EventInfo) => (isReadable(manifest, x) ? '' : ' · 尚未提供');
-  const drawerLink = (x: EventInfo, label: string) => {
-    const a = navLink(`#event-${x.id}`, `${label} #${x.id}`, eventLabel(x) + na(x));
-    if (na(x)) a.classList.add('na');
-    return a;
-  };
   const evLink = (x: typeof prev, label: string, cls: string) => x
     ? h('a', { class: `evnav-link ${cls}${na(x) ? ' na' : ''}`, href: `#event-${x.id}` }, h('small', {}, `${label} #${x.id}${na(x)}`), h('span', {}, eventLabel(x)))
     : h('span', { class: `evnav-empty ${cls}`, 'aria-hidden': 'true' });
@@ -63,11 +58,8 @@ export function viewEvent(id: number, manifest: Manifest, outline = ''): HTMLEle
   const status = readable.length === e.eps.length ? null
     : readable.length ? `可讀 ${readable.length}/${e.eps.length} 話，其餘尚未提供。` : '這期的漫畫尚未提供，先列出各話標題。';
   return [
-    ...siteHeader({
-      title: `第 ${e.id} 期`, sub: label,
-      items: [prev ? drawerLink(prev, '上一期') : null, next ? drawerLink(next, '下一期') : null]
-        .filter((x): x is HTMLAnchorElement => !!x),
-    }),
+    // No 上一期／下一期 in the drawer (owner, 2026-12-06): the links at the foot of the page are enough.
+    ...siteHeader({ title: `第 ${e.id} 期`, sub: label }),
     backLink('← 活動目錄', 'library'),
     h('section', {
       class: banner ? 'evhead has-banner' : 'evhead',

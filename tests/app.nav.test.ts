@@ -43,9 +43,9 @@ test('recentList 容忍壞掉的儲存值', () => {
   pushRecent({ sid: 'event_173_01', id: 173, no: 1, title: 'a' });
   expect(recentList().length).toBe(1);
 });
-test('側邊欄：繼續閱讀是一個連結、用「繪名5箱 第 N 話」不用標題，無紀錄時不顯示；沒有團體捷徑', () => {
+test('側邊欄：最近閱讀是一個連結、用「繪名5箱 第 N 話」不用標題，無紀錄時不顯示；沒有團體捷徑', () => {
   mount(siteHeader({ title: 'x' }));
-  expect(drawer().textContent).not.toContain('繼續閱讀');
+  expect(drawer().textContent).not.toContain('最近閱讀');
   expect(drawer().textContent).not.toContain('團體');
   expect(drawer().querySelector('a[href^="#library?unit="]')).toBeNull();
   pushRecent({ sid: 'event_173_01', id: 173, no: 1, title: '令人開心的消息' });
@@ -54,9 +54,9 @@ test('側邊欄：繼續閱讀是一個連結、用「繪名5箱 第 N 話」不
   open();
   expect(drawer().hidden).toBe(false);
   const a = drawer().querySelector('a[href="#read-173-1"]')!;
-  expect(a.textContent).toContain('繼續閱讀');
+  expect(a.textContent).toContain('最近閱讀');
   expect(drawer().querySelectorAll('a[href^="#read-"]').length).toBe(1);
-  expect(drawer().textContent).not.toContain('最近閱讀');
+  expect(drawer().textContent).not.toContain('繼續閱讀');
   expect(a.textContent).toContain(`${eventShort(EVENTS.find(e => e.id === 173)!)} 第 1 話`);
   expect(a.textContent).toMatch(/\d箱 第 1 話/);
   expect(a.textContent).not.toContain('令人開心的消息');
@@ -65,7 +65,7 @@ test('側邊欄：繼續閱讀是一個連結、用「繪名5箱 第 N 話」不
   a.dispatchEvent(new MouseEvent('click', { bubbles: true }));
   expect(drawer().hidden).toBe(true);
 });
-test('側邊欄分三組，用分隔線不用小標題：繼續閱讀與導覽 → 設定 → 外部連結；閱讀頁不放繼續閱讀', () => {
+test('側邊欄分三組，用分隔線不用小標題：最近閱讀與導覽 → 設定 → 外部連結；閱讀頁不放最近閱讀', () => {
   pushRecent({ sid: 'event_173_01', id: 173, no: 1, title: 'a' });
   mount(siteHeader({ title: 'x', items: [navLink('#event-173', '這期的話數列表')], settings: [document.createElement('button')] }));
   const kids = [...drawer().children];
@@ -74,9 +74,9 @@ test('側邊欄分三組，用分隔線不用小標題：繼續閱讀與導覽 �
   expect(drawer().textContent).not.toContain('活動目錄');
   const seps = kids.map((k, i) => (k.matches('hr.drawer-sep') ? i : -1)).filter(i => i >= 0);
   expect(seps.length).toBe(2);
-  expect(at('.drawer-head')).toBeLessThan(at('a[href="#read-173-1"]'));
-  expect(at('a[href="#read-173-1"]')).toBeLessThan(at('a[href="#library"]'));
-  expect(at('a[href="#library"]')).toBeLessThan(at('a[href="#event-173"]'));
+  expect(at('.drawer-head')).toBeLessThan(at('a[href="#library"]'));
+  expect(at('a[href="#library"]')).toBeLessThan(at('a[href="#read-173-1"]'));
+  expect(at('a[href="#read-173-1"]')).toBeLessThan(at('a[href="#event-173"]'));
   expect(at('a[href="#event-173"]')).toBeLessThan(seps[0]);
   expect(seps[0]).toBeLessThan(at('[aria-label="深色模式"]'));
   expect(at('[aria-label="效能模式"]')).toBeLessThan(seps[1]);
@@ -100,7 +100,7 @@ import { viewEvent } from '../src/app/views/event';
 import { viewReader } from '../src/app/views/reader';
 import { syntheticBoard, syntheticEpisode } from './helpers';
 
-test('活動頁：上一期／下一期與話數都是連結，標題區沒有繼續閱讀按鈕', () => {
+test('活動頁：上一期／下一期與話數都是連結，標題區沒有繼續閱讀按鈕；側邊欄不放上一期／下一期', () => {
   prefs.set('pos:event_173_02', 0.4); prefs.set('pos:event_173_01', 0.99);
   const root = mount(viewEvent(173, { bg: [], sd: [], episodes: ['event_173_01', 'event_173_02'] }));
   expect(root.querySelector('.continue')).toBeNull();
@@ -123,10 +123,9 @@ test('活動頁：上一期／下一期與話數都是連結，標題區沒有�
   expect(root.querySelector('.eps')!.textContent).not.toMatch(/%|讀完|讀到|開始閱讀/);
   expect(root.querySelector('.eps .bar')).toBeNull();
   expect(eventLabel(p173!)).toMatch(/^.+\d+箱$/); // previous Leo/need box, not the previous event id
-  const prevLink = drawer().querySelector(`a[href="#event-${p173!.id}"]`)!;
-  expect(prevLink.textContent).toContain('上一期');
-  expect(prevLink.textContent).toContain(eventLabel(p173!));
-  expect(prevLink.textContent).not.toContain(p173!.name);
+  // Not in the drawer (owner, 2026-12-06): only the links at the foot of the page.
+  expect(drawer().querySelector('a[href^="#event-"]')).toBeNull();
+  expect(drawer().textContent).not.toMatch(/上一期|下一期/);
   expect(root.querySelector(`.evnav a[href="#event-${p173!.id}"]`)!.textContent).not.toContain(p173!.name);
   expect(root.querySelector(`.evnav a[href="#event-${p173!.id}"]`)!.textContent).toContain(eventLabel(p173!));
 });
@@ -263,7 +262,7 @@ test('深色模式：儲存被封鎖時開關仍然有效，狀態與畫面一�
   setItem.mockRestore();
 });
 
-test('繼續閱讀：舊版留下的多筆清單先照樣讀出最新的有效那一筆，下次開話時只留新的那一話與它的位置', () => {
+test('最近閱讀：舊版留下的多筆清單先照樣讀出最新的有效那一筆，下次開話時只留新的那一話與它的位置', () => {
   const valid = [1, 2, 3, 4, 5, 6].map(n => `event_173_0${n}`);
   const legacy = ['event_1_09', valid[0], 'event_2_09', valid[1], 'event_3_09', valid[2], valid[3], valid[4], valid[5], 'event_4_09']
     .map(sid => ({ sid, id: Number(sid.split('_')[1]), no: Number(sid.split('_')[2]), title: 't' }));
@@ -307,10 +306,6 @@ test('活動頁的上一期／下一期讀不到時標「尚未提供」', () =>
   const nx = root.querySelector('.evnav .next')!;
   expect(nx.classList.contains('na')).toBe(true);
   expect(nx.textContent).toContain(`下一期 #${next!.id} · 尚未提供`);
-  const dn = root.querySelector(`.drawer a[href="#event-${next!.id}"]`)!;
-  expect(dn.textContent).toContain('尚未提供');
-  expect(dn.classList.contains('na')).toBe(true);
-  expect(root.querySelector(`.drawer a[href="#event-${prev!.id}"]`)!.classList.contains('na')).toBe(false);
 });
 
 test('找不到／尚未提供的頁面有可點的出口', () => {
@@ -469,7 +464,7 @@ test('收藏：活動頁與主線章節頁的按鈕切換並記住；壞掉的�
   expect(toggleFav(172)).toBe(true);
 });
 
-test('收藏分頁：列出收藏的活動（新的在前）與主線章節，沒有收藏時說明怎麼加；目錄裡收藏的活動有星號', () => {
+test('收藏分頁：列出收藏的活動（新的在前）與主線章節，沒有收藏時說明怎麼加；目錄裡收藏的活動在 # 編號左邊有小星號', () => {
   const m = { bg: [], sd: [], episodes: [] };
   let root = mount(viewFavs(m));
   expect(root.querySelector('.tabs a[aria-current="page"]')!.getAttribute('href')).toBe('#fav');
@@ -480,6 +475,8 @@ test('收藏分頁：列出收藏的活動（新的在前）與主線章節，�
   expect(root.querySelector('.lib-sub')!.textContent).toContain('3 個');
   root = mount(viewLibrary(m));
   expect([...root.querySelectorAll('.list a.ev')].filter(a => a.querySelector('.fav-mark')).map(a => a.getAttribute('href'))).toEqual(['#event-173', '#event-172']);
+  expect(root.querySelector('a.ev[href="#event-173"] .num')!.textContent).toBe('★#173');
+  expect(root.querySelector('a.ev[href="#event-173"] .meta .fav-mark')).toBeNull();
 });
 
 test('從收藏分頁開的活動頁，返回連結是「← 收藏」並回到上一頁', () => {

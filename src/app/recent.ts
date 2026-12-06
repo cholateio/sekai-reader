@@ -38,5 +38,5 @@ export function recentList(): RecentItem[] {
   return stored().filter(listed).slice(0, KEEP);
 }
 
-/** The episode 「繼續閱讀」 opens, if any. */
+/** The episode 「最近閱讀」 opens, if any. */
 export const lastRead = (): RecentItem | undefined => recentList()[0];
