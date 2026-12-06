@@ -8,6 +8,7 @@ import { prefs } from './storage';
 import { unitFlavor } from './units';
 import { leavePage, listLabel, pageSignal, viewMissing } from './views/common';
 import { viewEvent } from './views/event';
+import { eventOutline } from './outlines';
 import { viewLibrary, viewMains } from './views/library';
 import { viewReader } from './views/reader';
 
@@ -78,7 +79,8 @@ async function route(r: string, manifest: Manifest, page: AbortSignal): Promise<
   if (m) {
     const ev = eventById.get(Number(m[1]));
     const title = !ev ? '找不到這期活動' : isMain(ev) ? `${ev.name} 主線劇情` : `${eventShort(ev)} ${ev.name}`;
-    return { nodes: viewEvent(Number(m[1]), manifest), restore: 0, title };
+    const outline = ev && !isMain(ev) ? await eventOutline(ev.id) : '';
+    return { nodes: viewEvent(Number(m[1]), manifest, outline), restore: 0, title };
   }
   m = /^read-(\d+)-(\d+)$/.exec(r);
   if (m) {

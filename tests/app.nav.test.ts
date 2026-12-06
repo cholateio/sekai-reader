@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { h } from '../src/render/dom';
 import { startApp } from '../src/app/router';
 import { pushRecent, recentList, type RecentItem } from '../src/app/recent';
 import { prefs } from '../src/app/storage';
@@ -386,4 +387,24 @@ test('效能模式：每頁側邊欄都有開關（深色模式下面），切�
   lite().click();
   expect(isLite()).toBe(false);
   expect(seen).toEqual([true]);
+});
+
+import outlines from '../data/tc-event-outlines.json';
+import { eventOutline } from '../src/app/outlines';
+
+test('活動頁：官方簡介放在標題區正下方、話數列表上方（打開活動頁才載入）；主線頁不用這份', async () => {
+  vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(Response.json({ bg: [], sd: [], episodes: [] }))));
+  const ev = EVENTS.find(e => (outlines as Record<string, string>)[String(e.id)])!;
+  history.replaceState(null, '', `#event-${ev.id}`);
+  const app = document.createElement('div');
+  await startApp(app);
+  const p = app.querySelector('.evhead + .outline')!;
+  expect(p.textContent).toBe((outlines as Record<string, string>)[String(ev.id)]);
+  expect(p.nextElementSibling!.classList.contains('eps')).toBe(true);
+  expect(await eventOutline(-1)).toBe('');
+});
+
+test('活動頁：沒有簡介時不留空段落', () => {
+  const e = EVENTS[0];
+  expect(document.body.appendChild(h('div', {}, viewEvent(e.id, { bg: [], sd: [], episodes: [] }))).querySelector('.outline')).toBeNull();
 });

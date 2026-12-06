@@ -139,7 +139,8 @@ class BuildMainsTest(unittest.TestCase):
             def run(us, gs):
                 data = dict(base, unitStories=us, unitStoryEpisodeGroups=gs)
                 with mock.patch.object(bi, 'get', side_effect=lambda t: data[t]), mock.patch('builtins.print'):
-                    bi.main([out, '--state', os.path.join(d, 'none.json'), '--chibi', os.path.join(d, 'chibi.json')])
+                    bi.main([out, '--state', os.path.join(d, 'none.json'), '--chibi', os.path.join(d, 'chibi.json'),
+                             '--outlines', os.path.join(d, 'outlines.json')])
                 with open(out, encoding='utf-8') as f:
                     return json.load(f)['mains']
             first = run(stories, groups)
@@ -220,7 +221,8 @@ class BuildChibiTest(unittest.TestCase):
             def run(costumes, c2d):
                 data = dict(tables, costume2ds=costumes, character2ds=c2d)
                 with mock.patch.object(bi, 'get', side_effect=lambda t: data[t]), mock.patch('builtins.print'):
-                    bi.main([os.path.join(d, 'index.json'), '--state', os.path.join(d, 'none.json'), '--chibi', cat])
+                    bi.main([os.path.join(d, 'index.json'), '--state', os.path.join(d, 'none.json'), '--chibi', cat,
+                             '--outlines', os.path.join(d, 'outlines.json')])
                 with open(cat, 'rb') as f:
                     return f.read()
             first = run(rows + [extra], full)
@@ -240,3 +242,16 @@ class BuildChibiTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class OutlinesTest(unittest.TestCase):
+    ROWS = [{'id': 12}, {'id': 9}]
+
+    def test_outline_per_indexed_event_trimmed_and_keyed_by_string_id(self):
+        stories = [{'eventId': 12, 'outline': ' 開場。\n然後── '}, {'eventId': 9, 'outline': '九'}, {'eventId': 20, 'outline': '未開始'}]
+        self.assertEqual(bi.build_outlines(stories, self.ROWS), {'12': '開場。\n然後──', '9': '九'})
+
+    def test_missing_outline_keeps_the_committed_one_and_empty_is_left_out(self):
+        stories = [{'eventId': 12, 'outline': ''}, {'eventId': 9}]
+        self.assertEqual(bi.build_outlines(stories, self.ROWS, {'12': '舊的'}), {'12': '舊的'})
+        self.assertEqual(bi.build_outlines(stories, self.ROWS, None), {})

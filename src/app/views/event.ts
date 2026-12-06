@@ -15,7 +15,8 @@ export function castRow(e: EventInfo): HTMLElement | null {
 }
 
 
-export function viewEvent(id: number, manifest: Manifest): HTMLElement[] {
+/** outline: the event's official outline (outlines.ts), shown under the head; main stories show their own. */
+export function viewEvent(id: number, manifest: Manifest, outline = ''): HTMLElement[] {
   const e = eventById.get(id);
   if (!e) return viewMissing('找不到這期活動，回到活動列表重新選擇。');
   if (isMain(e)) return viewMainStory(e, manifest);
@@ -61,6 +62,7 @@ export function viewEvent(id: number, manifest: Manifest): HTMLElement[] {
       h('p', { class: 'evmeta' }, h('span', {}, `${e.date} 開始`), h('span', {}, label)),
       castRow(e),
       status ? h('p', { class: 'evstatus' }, status) : null),
+    ...(outline ? [h('p', { class: 'outline' }, outline)] : []),
     eps,
     h('nav', { class: 'evnav', 'aria-label': '相鄰活動' }, evLink(prev, '上一期', 'prev'), evLink(next, '下一期', 'next')),
     siteFooter(),

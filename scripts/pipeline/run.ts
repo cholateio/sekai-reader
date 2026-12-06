@@ -101,7 +101,7 @@ export function fetchResultFromChild(code: number, lastLine: string): FetchResul
  * static files, storyboards, build config and the event index (its `built` date is shown in the library).
  */
 // Every local module vite.config.ts imports belongs here too (tests/pipeline.run.test.ts checks it): they shape dist.
-export const SITE_PATHS = ['index.html', 'src', 'static', 'storyboards', 'data/tc-event-index.json', 'vite.config.ts', 'scripts/security_headers.ts', 'scripts/check_publishable.ts', 'tsconfig.json', 'package.json', 'package-lock.json'];
+export const SITE_PATHS = ['index.html', 'src', 'static', 'storyboards', 'data/tc-event-index.json', 'data/tc-event-outlines.json', 'vite.config.ts', 'scripts/security_headers.ts', 'scripts/check_publishable.ts', 'tsconfig.json', 'package.json', 'package-lock.json'];
 
 /** What the episode JSON is made of besides the raw script: parser, shared writer and chibi catalogue. */
 export const EPISODE_PATHS = ['src/scenario', 'scripts/episode_json.ts', 'data/chibi-index.json'];

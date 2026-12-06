@@ -11,8 +11,11 @@ Also writes the chibi catalogue (spec 2026-11-18) from two more tables: the Spin
 characters, the costume -> chibi map and each character's default chibi. It is a separate file so that
 it is not bundled into the site.
 
+Also writes the official event outlines (`eventStories.outline`, spec 2026-12-06) keyed by event id to a third
+file, so they load only with an event page and do not grow the site's main script.
+
 Usage: python3 scripts/build_index.py [out=data/tc-event-index.json] [--state data/pipeline-state.json]
-       [--chibi data/chibi-index.json]
+       [--chibi data/chibi-index.json] [--outlines data/tc-event-outlines.json]
 """
 import argparse
 import json
@@ -247,11 +250,26 @@ def chibi_lost(old, new):
     return lost
 
 
+def build_outlines(stories, rows, old=None):
+    """Official outline per indexed event, keyed by id (a string, as JSON keys are). An event the new master data
+    gives no outline keeps its committed one: a truncated table must not blank the event pages."""
+    new = {s["eventId"]: (s.get("outline") or "").strip() for s in stories}
+    old = old if isinstance(old, dict) else {}
+    out = {}
+    for r in rows:
+        k = str(r["id"])
+        text = new.get(r["id"]) or old.get(k) or ""
+        if text:
+            out[k] = text
+    return out
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("out", nargs="?", default="data/tc-event-index.json")
     ap.add_argument("--state", default="data/pipeline-state.json")
     ap.add_argument("--chibi", default="data/chibi-index.json")
+    ap.add_argument("--outlines", default="data/tc-event-outlines.json")
     args = ap.parse_args(argv)
     out = args.out
     state = None
@@ -296,6 +314,20 @@ def main(argv=None):
     with open(out, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
     print(f"{len(rows)} events, {sum(len(r['eps']) for r in rows)} episodes, {len(mains)} main-story chapters -> {out}")
+
+    old_outlines = None
+    if os.path.exists(args.outlines):
+        try:
+            with open(args.outlines, encoding="utf-8") as f:
+                old_outlines = json.load(f)
+        except (OSError, ValueError):
+            old_outlines = None
+    outlines = build_outlines(stories, rows, old_outlines)
+    tmp = args.outlines + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(outlines, f, ensure_ascii=False, separators=(",", ":"))
+    os.replace(tmp, args.outlines)
+    print(f"{len(outlines)} event outlines -> {args.outlines}")
 
     chibi = build_chibi(get("costume2ds"), get("character2ds"))
     old = None
