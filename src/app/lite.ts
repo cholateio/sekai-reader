@@ -1,8 +1,8 @@
 import { h } from '../render/dom';
 import { prefs } from './storage';
 
-// 效能模式 (owner 2026-12-06: a Pixel heats up after a few episodes; the animated chibis are the load): figures
-// stay static images, and the player, the skeleton and the costume textures are never fetched.
+// 效能模式 (owner 2026-12-06: a Pixel heats up after a few episodes; the animated chibis are the load): the Spine
+// chibis are drawn once in their pose and held instead of animating (SpineChibiArt.setFrozen).
 
 // The choice made this session, so the switch still works when storage is blocked (writes are best-effort).
 let chosen: boolean | null = null;

@@ -52,6 +52,8 @@ const ASPECT = 136 / 160;
  *  starting HEADROOM above the head. */
 export const UPPER = 0.85;
 export const HEADROOM = 0.03;
+/** How far into the emotion animation a frozen figure (效能模式) is drawn. */
+const HOLD_AT = 0.5;
 
 interface SetData { data: SkeletonData; stateData: AnimationStateData; pma: boolean; anims: string[] }
 interface Figure {
@@ -59,6 +61,8 @@ interface Figure {
   skeleton: Skeleton; state: AnimationState; pma: boolean;
   cam: { x: number; y: number; zoom: number };
   once: string; idle: string; shown: boolean; visible: boolean;
+  /** Seconds into the emotion a frozen figure is drawn at; held: drawn and not redrawn while frozen. */
+  hold: number; held: boolean;
 }
 
 const promise = <T>(f: (ok: (v: T) => void, err: (e: unknown) => void) => void) => new Promise<T>(f);
@@ -120,20 +124,14 @@ export async function createPlayer(src: ChibiSource, kinds: Map<string, Kind>, f
   };
   // A lost context ends the player for this page: every figure goes back to its static image. Registered before
   // the first await so a loss during the skeleton download is not missed.
-  // After release() the caller owns the figures' images again (it may already be handing them to a new player):
-  // a costume that finishes loading late must not touch them.
-  let released = false;
-  /** Every figure back to its static image, then the player ends (a lost context, 效能模式 switched on). */
-  const restore = () => {
+  glc.addEventListener('webglcontextlost', () => {
     lost = true;
     for (const f of figures.splice(0)) {
       if (f.canvas.parentNode) f.canvas.replaceWith(f.t.img);
       reveal(f.t);
     }
     dispose();
-  };
-  glc.addEventListener('webglcontextlost', restore);
-  const release = () => { released = true; restore(); };
+  });
   signal?.addEventListener('abort', dispose, { once: true });
 
   let renderer: SceneRenderer, assets: AssetManager;
@@ -228,6 +226,9 @@ export async function createPlayer(src: ChibiSource, kinds: Map<string, Kind>, f
   }
 
   let last = 0;
+  // 效能模式: each figure is drawn once when it first comes on screen and then left alone, so nothing renders
+  // while the reader reads. The animation loop was the load that heated phones (owner's Pixel, 2026-12-06).
+  let frozen = false;
   function tick(now: number) {
     raf = 0;
     if (lost) return;
@@ -237,19 +238,21 @@ export async function createPlayer(src: ChibiSource, kinds: Map<string, Kind>, f
       for (let i = figures.length - 1; i >= 0; i--) {
         const f = figures[i];
         if (!f.t.host.isConnected) { observer.unobserve(f.t.host); figures.splice(i, 1); continue; }
-        if (!f.visible) continue;
+        if (!f.visible || (frozen && f.held)) continue;
         if (!f.shown) {
           // First time on screen: play the line's emotion once, then loop the idle (owner 2026-11-18).
           startPose(f.state, f);
           f.shown = true;
-        } else f.state.update(dt);
+          if (frozen) f.state.update(f.hold);
+        } else if (!frozen) f.state.update(dt);
+        f.held = frozen;
         f.state.apply(f.skeleton);
         f.skeleton.updateWorldTransform();
         frame(f);
         if (f.canvas.parentNode !== f.t.host) f.t.img.replaceWith(f.canvas);
       }
     }
-    if (figures.some(f => f.visible)) raf = requestAnimationFrame(tick);
+    if (figures.some(f => f.visible && !(frozen && f.held))) raf = requestAnimationFrame(tick);
     else last = 0;
   }
   const kick = () => { if (!raf && !lost) raf = requestAnimationFrame(tick); };
@@ -263,12 +266,15 @@ export async function createPlayer(src: ChibiSource, kinds: Map<string, Kind>, f
 
   return {
     dispose,
-    release,
+    setFrozen(on) {
+      frozen = on;
+      if (!on) for (const f of figures) f.held = false;
+      kick();
+    },
     attach(t) {
       const chibi = pick(t.req.chibi);
       if (lost || !chibi) { reveal(t); return; }
       setOf(chibi).then(set => {
-        if (released) return;
         if (lost || !t.host.isConnected) { reveal(t); return; }
         const w = Math.round(WIDTH[t.size] * dpr), h = Math.round(WIDTH[t.size] * ASPECT * dpr);
         const canvas = document.createElement('canvas');
@@ -291,11 +297,11 @@ export async function createPlayer(src: ChibiSource, kinds: Map<string, Kind>, f
         const f: Figure = {
           t, canvas, ctx, w, h, skeleton, state: new AnimationState(set.stateData), pma: set.pma,
           cam: { x: off.x + size.x / 2, y: top - cropH / 2, zoom: cropH / h }, once, idle, shown: false, visible: false,
+          hold: (set.data.animations.find(a => a.name === once)?.duration ?? 0) * HOLD_AT, held: false,
         };
         figures.push(f);
         observer.observe(t.host);
       }, err => {
-        if (released) return;
         reveal(t);
         if (!lost) console.warn(`chibi ${chibi} failed to load; keeping the static image`, err);
       });

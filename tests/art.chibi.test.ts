@@ -101,7 +101,7 @@ const req = (o: Partial<ArtRequest> = {}): ArtRequest => ({ name: '一歌', face
 
 test('SpineChibiArt：先回靜態圖；播放器載好後才接手，之後的直接接', async () => {
   const attached: ChibiTarget[] = [];
-  const player: ChibiPlayer = { attach: t => attached.push(t), dispose: () => {}, release: () => {} };
+  const player: ChibiPlayer = { attach: t => attached.push(t), dispose: () => {}, setFrozen: () => {} };
   let loads = 0;
   const art = new SpineChibiArt(still, [], async () => { loads++; return player; });
   const el = art.render(req(), 'sm');
@@ -117,7 +117,7 @@ test('SpineChibiArt：先回靜態圖；播放器載好後才接手，之後的�
 
 test('SpineChibiArt：等動畫時藏起靜態圖；配角、減少動態效果、載入失敗都顯示靜態圖', async () => {
   const attached: ChibiTarget[] = [];
-  const ok = new SpineChibiArt(still, [], async () => ({ attach: t => attached.push(t), dispose: () => {}, release: () => {} }));
+  const ok = new SpineChibiArt(still, [], async () => ({ attach: t => attached.push(t), dispose: () => {}, setFrozen: () => {} }));
   const waiting = ok.render(req(), 'sm');
   expect(waiting.classList.contains('wait')).toBe(true);        // hidden until the player swaps in the animation
   ok.render(req({ chibi: undefined }), 'sm');                    // costume unknown: the player picks one of hers
@@ -128,7 +128,7 @@ test('SpineChibiArt：等動畫時藏起靜態圖；配角、減少動態效果�
 
   vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('reduce') }));
   let loads = 0;
-  new SpineChibiArt(still, [], async () => { loads++; return { attach: () => {}, dispose: () => {}, release: () => {} }; }).render(req(), 'sm');
+  new SpineChibiArt(still, [], async () => { loads++; return { attach: () => {}, dispose: () => {}, setFrozen: () => {} }; }).render(req(), 'sm');
   await flush();
   expect(loads).toBe(0);
   vi.unstubAllGlobals();
@@ -151,7 +151,7 @@ test('離開頁面時釋放播放器；載入途中離開的，載好就立刻�
   const still = new StaticChibiArt('/sd', [1, 2]);
   let disposed = 0;
   const attached: ChibiTarget[] = [];
-  const make = async () => ({ attach: (t: ChibiTarget) => { attached.push(t); }, dispose: () => { disposed++; }, release: () => {} });
+  const make = async () => ({ attach: (t: ChibiTarget) => { attached.push(t); }, dispose: () => { disposed++; }, setFrozen: () => {} });
   const ctrl = new AbortController();
   const art = new SpineChibiArt(still, [], make, ctrl.signal);
   art.render(req(), 'sm'); await flush();
@@ -166,9 +166,8 @@ test('離開頁面時釋放播放器；載入途中離開的，載好就立刻�
   let given: AbortSignal | undefined;
   const late = new SpineChibiArt(still, [], (_k, sig) => { given = sig; return new Promise<ChibiPlayer>(r => { resolve = r; }); }, slow.signal);
   late.render(req(), 'sm'); await flush();
-  expect(given!.aborted).toBe(false);
+  expect(given).toBe(slow.signal);   // createPlayer frees its context on abort even before it resolves
   slow.abort();
-  expect(given!.aborted).toBe(true);   // createPlayer frees its context on abort even before it resolves
   resolve(await make()); await flush();
   expect(disposed).toBe(2);
   expect(attached.length).toBe(1);
@@ -196,80 +195,15 @@ test('發布小人：骨架在、兩個檔都在的套組才複製並列進 mani
   expect(publishChibis(raw, pub, cat)).toEqual({ copied: 0, changed: false, sets: 2 });
 });
 
-test('效能模式：一開始就開著時不載入播放器、圖不藏；關掉後頁面上的人物才開始動，再開又換回靜態圖', async () => {
+test('效能模式：照樣載入小人，播放器載好時先設成靜止；之後切換直接轉給播放器', async () => {
+  const calls: boolean[] = [];
   const attached: ChibiTarget[] = [];
-  let loads = 0, released = 0, disposed = 0;
-  const make = async (): Promise<ChibiPlayer> => { loads++; return { attach: t => { attached.push(t); }, dispose: () => { disposed++; }, release: () => { released++; } }; };
-  const art = new SpineChibiArt(still, [], make, undefined, true);
-  const a = art.render(req(), 'sm'), gone = art.render(req(), 'sm');
-  document.body.append(a);                                       // `gone` never reached the page
+  const art = new SpineChibiArt(still, [], async () => ({ attach: t => { attached.push(t); calls.push(null as never); }, dispose: () => {}, setFrozen: on => { calls.push(on); } }), undefined, true);
+  const el = art.render(req(), 'sm');
+  expect(el.classList.contains('wait')).toBe(true);              // still a Spine chibi: the stock image stays hidden
+  art.setFrozen(false); art.setFrozen(true);                     // flipped before the player exists: only the last counts
   await flush();
-  expect(loads).toBe(0);
-  expect(a.classList.contains('wait')).toBe(false);
-
-  art.setStill(false);
-  expect(a.classList.contains('wait')).toBe(true);
-  expect(gone.classList.contains('wait')).toBe(false);
-  await flush();
-  expect(loads).toBe(1);
-  expect(attached.map(t => t.host)).toEqual([a]);
-
-  art.setStill(true);
-  expect(released).toBe(1);                                      // the player swaps its canvases back itself
-  const b = art.render(req(), 'sm');
-  expect(b.classList.contains('wait')).toBe(false);
-  await flush();
-  expect(loads).toBe(1);
-
-  // Switched on while the player is still loading: the waiting images show, the late player is freed unused.
-  let resolve!: (p: ChibiPlayer) => void;
-  const slow = new SpineChibiArt(still, [], () => new Promise<ChibiPlayer>(r => { resolve = r; }));
-  const c = slow.render(req(), 'sm');
-  await flush();
-  slow.setStill(true);
-  expect(c.classList.contains('wait')).toBe(false);
-  const before = disposed, n = attached.length;
-  resolve(await make()); await flush();
-  expect(disposed).toBe(before + 1);
-  expect(attached.length).toBe(n);
-  a.remove();
-});
-
-test('效能模式：排定還沒開始的載入不會開始；載入中的被取消且不算失敗；等服裝下載的人物立刻顯示靜態圖', async () => {
-  // Switched on before the after-paint callback runs: the loader is never called.
-  let loads = 0;
-  const early = new SpineChibiArt(still, [], async () => { loads++; return { attach: () => {}, dispose: () => {}, release: () => {} }; });
-  const e = early.render(req(), 'sm');
-  early.setStill(true);
-  await flush();
-  expect(loads).toBe(0);
-  expect(e.classList.contains('wait')).toBe(false);
-
-  // Switched on while the player loads: its signal aborts, the rejection is not a failure, and switching off loads again.
-  const signals: AbortSignal[] = [];
-  let reject!: (e: Error) => void;
-  const attached: ChibiTarget[] = [];
-  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-  const mid = new SpineChibiArt(still, [], (_k, sig) => {
-    signals.push(sig!);
-    return signals.length === 1 ? new Promise<ChibiPlayer>((_r, j) => { reject = j; })
-      : Promise.resolve({ attach: (t: ChibiTarget) => { attached.push(t); }, dispose: () => {}, release: () => {} });
-  });
-  const m = mid.render(req(), 'sm');
-  document.body.append(m);
-  await flush();
-  mid.setStill(true);
-  expect(signals[0].aborted).toBe(true);
-  reject(new Error('page left before the chibi player started')); await flush();
-  expect(warn).not.toHaveBeenCalled();
-  mid.setStill(false);
-  await flush();
-  expect(signals.length).toBe(2);
-  expect(attached.map(t => t.host)).toEqual([m]);
-
-  // Attached but still waiting for its costume inside the player: the image shows as soon as the switch flips.
-  mid.setStill(true);
-  expect(m.classList.contains('wait')).toBe(false);
-  warn.mockRestore();
-  m.remove();
+  expect(calls).toEqual([true, null]);                           // frozen before the first figure is attached
+  art.setFrozen(false);
+  expect(calls).toEqual([true, null, false]);
 });

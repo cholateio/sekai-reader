@@ -47,7 +47,7 @@ export function viewReader(ep: Episode, board: Storyboard, ctx: ReaderCtx): HTML
     ? new SpineChibiArt(still, ep.lines, (kinds, signal) => import('../../art/spine/load').then(l => l.loadPlayer(m, kinds, signal)), pageSignal(), isLite())
     : null;
   // 效能模式 flips in place: the page keeps its scroll position and the drawer stays open.
-  if (spine) onLite(on => spine.setStill(on), pageSignal());
+  if (spine) onLite(on => spine.setFrozen(on), pageSignal());
   const art = spine ?? still;
   const body = renderComic(ep, board, art,
     { bgUrl: id => (bg.has(id) ? `/bg/${id}.webp` : null), unit: ctx.unit ?? null, signal: pageSignal() });

@@ -9,6 +9,8 @@ const h = vi.hoisted(() => ({
   freed: [] as string[],
   mixes: [] as number[],
   parses: 0,
+  draws: 0,
+  updates: [] as number[],
 }));
 
 vi.mock('@esotericsoftware/spine-webgl', () => {
@@ -16,20 +18,20 @@ vi.mock('@esotericsoftware/spine-webgl', () => {
     gl = { viewport() {}, clearColor() {}, clear() {}, COLOR_BUFFER_BIT: 0, getExtension: () => ({ loseContext: () => { h.freed.push('context'); } }) };
     constructor(canvas: HTMLCanvasElement) { h.canvas = canvas; }
   }
-  class SceneRenderer { camera = { setViewport() {}, position: { set() {} }, zoom: 1 }; begin() {} drawSkeleton() {} end() {} dispose() { h.freed.push('renderer'); } }
+  class SceneRenderer { camera = { setViewport() {}, position: { set() {} }, zoom: 1 }; begin() {} drawSkeleton() { h.draws++; } end() {} dispose() { h.freed.push('renderer'); } }
   class AssetManager {
     loadBinary(_p: string, ok: () => void, err: (p: string, e: string) => void) { h.binary.push({ ok, err }); }
     loadTextureAtlas(p: string, ok: (p: string, a: unknown) => void) { h.atlases.push(p); ok(p, { pages: [{ pma: true }] }); }
     require() { return new Uint8Array(); }
     dispose() { h.freed.push('assets'); }
   }
-  class SkeletonBinary { readSkeletonData() { h.parses++; return { animations: [{ name: 'v2_pose_default' }], skins: [], defaultSkin: null }; } }
+  class SkeletonBinary { readSkeletonData() { h.parses++; return { animations: [{ name: 'v2_pose_default', duration: 2 }], skins: [], defaultSkin: null }; } }
   class Skeleton {
     scaleX = 1;
     setToSetupPose() {} updateWorldTransform() {}
     getBounds(off: { x: number; y: number }, size: { x: number; y: number }) { off.x = -50; off.y = 0; size.x = 100; size.y = 200; }
   }
-  class AnimationState { constructor(d: { defaultMix: number }) { h.mixes.push(d.defaultMix); } setAnimation() {} addAnimation() {} update() {} apply() {} }
+  class AnimationState { constructor(d: { defaultMix: number }) { h.mixes.push(d.defaultMix); } setAnimation() {} addAnimation() {} update(dt: number) { h.updates.push(dt); } apply() {} }
   class AnimationStateData { defaultMix = 0; }
   class AtlasAttachmentLoader {}
   class Vector2 { x = 0; y = 0; }
@@ -41,7 +43,8 @@ import type { ChibiTarget } from '../src/art/SpineChibiArt';
 
 let ioCallback: ((e: { target: Element; isIntersecting: boolean }[]) => void) | null = null;
 beforeEach(() => {
-  h.canvas = null; h.mixes.length = 0; h.parses = 0; h.binary.length = 0; h.atlases.length = 0; h.freed.length = 0; ioCallback = null;
+  document.body.replaceChildren();   // earlier tests' figures leave the page, so their players stop drawing
+  h.canvas = null; h.draws = 0; h.updates.length = 0; h.mixes.length = 0; h.parses = 0; h.binary.length = 0; h.atlases.length = 0; h.freed.length = 0; ioCallback = null;
   vi.stubGlobal('IntersectionObserver', class {
     constructor(cb: typeof ioCallback) { ioCallback = cb; }
     observe() {} unobserve() {} disconnect() {}
@@ -247,25 +250,31 @@ test('不是 Chromium（沒有 navigator.userAgentData）：維持 2D 複製，�
   player.dispose();
 });
 
-test('release：動畫中的人物換回靜態圖並釋放 WebGL（效能模式）', async () => {
-  const { player, t } = await shown();
-  expect(t.host.querySelector('canvas.sd')).not.toBeNull();
-  player.release();
-  expect(t.host.querySelector('img.sd')).toBe(t.img);
-  expect(t.host.querySelector('canvas')).toBeNull();
-  expect(h.freed).toEqual(['assets', 'renderer', 'context']);
-});
-
-test('release 之後才載完的服裝不再動那個人物（它可能已交給新的播放器）', async () => {
+test('效能模式（setFrozen）：人物進畫面時在表情動作的中段畫一次就停；關掉後繼續動', async () => {
   const p = createPlayer(SRC, new Map());
   await Promise.resolve();
   h.binary[0].ok();
   const player = await p;
+  await tick(); await tick();                                    // let players of earlier tests notice their figures are gone
+  h.draws = 0; h.updates.length = 0;
+  player.setFrozen(true);
   const t = target();
-  t.host.classList.add('wait');
-  player.attach(t);             // the atlas resolves in a microtask: release lands before it
-  player.release();
+  player.attach(t);
   await tick();
-  expect(t.host.classList.contains('wait')).toBe(true);
-  expect(t.host.querySelector('canvas')).toBeNull();
+  ioCallback!([{ target: t.host, isIntersecting: true }]);
+  await tick(); await tick();
+  expect(t.host.querySelector('canvas.sd')).not.toBeNull();     // still the Spine chibi, not the stock image
+  expect(h.draws).toBe(1);
+  expect(h.updates).toEqual([1]);                                // half of the 2 s animation
+  player.setFrozen(false);
+  await tick(); await tick();
+  expect(h.draws).toBeGreaterThan(1);
+  const moving = h.draws;
+  player.setFrozen(true);                                        // already on screen: one more frame, then held
+  await tick(); await tick(); await tick();
+  expect(h.draws).toBeLessThanOrEqual(moving + 2);
+  const held = h.draws;
+  await tick(); await tick();
+  expect(h.draws).toBe(held);
+  player.dispose();
 });
