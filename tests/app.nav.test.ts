@@ -644,3 +644,15 @@ test('清空：另一個分頁在清空途中寫入同樣長度的新清單時�
   keys.mockRestore();
   expect(prefs.get('pos:event_172_01', 0)).toBe(0.4);
 });
+
+test('側邊欄三個小標題左邊各有一個圖示（裝飾用，讀屏不念）', () => {
+  pushRecent(R.a1);
+  mount(siteHeader({ title: 'x' }));
+  const titles = [...drawer().querySelectorAll('.drawer-label')];
+  expect(titles.map(t => t.querySelector('.drawer-label-t')!.textContent)).toEqual(['最近閱讀', '設定', '外部連結']);
+  for (const t of titles) {
+    const svg = t.querySelector('.drawer-label-t > svg.drawer-icon')!;
+    expect(svg.getAttribute('aria-hidden')).toBe('true');
+    expect(svg.parentElement!.firstElementChild).toBe(svg);
+  }
+});

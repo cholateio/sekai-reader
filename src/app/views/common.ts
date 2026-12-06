@@ -58,8 +58,27 @@ function recentLinks(current?: RecentItem): HTMLElement[] {
 }
 
 /** A drawer group: a rule, its title, its rows; nothing at all when it has no rows. */
-const group = (title: string, rows: HTMLElement[]): HTMLElement[] =>
-  (rows.length ? [h('hr', { class: 'drawer-sep' }), h('p', { class: 'drawer-label' }, h('span', {}, title)), ...rows] : []);
+// Line icons for the drawer's group titles (owner, 2026-12-07): 24-unit paths, drawn in the title's colour.
+const ICONS = {
+  recent: ['M12 7v5l3 2', 'M3.5 12a8.5 8.5 0 1 0 17 0a8.5 8.5 0 1 0 -17 0'],
+  settings: ['M4 7h10', 'M18 7h2', 'M4 17h4', 'M12 17h8', 'M14 5v4h4V5z', 'M8 15v4h4v-4z'],
+  external: ['M14 4h6v6', 'M20 4l-9 9', 'M18 14v5a1 1 0 0 1 -1 1H5a1 1 0 0 1 -1 -1V7a1 1 0 0 1 1 -1h5'],
+} as const;
+
+function icon(name: keyof typeof ICONS): SVGElement {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  for (const [k, v] of Object.entries({ class: 'drawer-icon', viewBox: '0 0 24 24', 'aria-hidden': 'true', fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })) svg.setAttribute(k, v);
+  for (const d of ICONS[name]) { const p = document.createElementNS(NS, 'path'); p.setAttribute('d', d); svg.append(p); }
+  return svg;
+}
+
+/** A group title: icon and text (the text in a span: tests and 「清空」 sit beside it). */
+const groupTitle = (name: keyof typeof ICONS, title: string, action?: HTMLElement | null): HTMLElement =>
+  h('p', { class: 'drawer-label' }, h('span', { class: 'drawer-label-t' }, icon(name) as unknown as HTMLElement, h('span', {}, title)), action ?? null);
+
+const group = (name: keyof typeof ICONS, title: string, rows: HTMLElement[]): HTMLElement[] =>
+  (rows.length ? [h('hr', { class: 'drawer-sep' }), groupTitle(name, title), ...rows] : []);
 
 /**
  * Asks before a destructive drawer action: one question, 取消 and the action (owner, 2026-12-07: 「簡單就好不要廢話」).
@@ -94,7 +113,7 @@ function confirmBox(question: string, action: string, onYes: () => void, opener:
 function recentGroup(current?: RecentItem): HTMLElement[] {
   const rows = recentLinks(current);
   const clear = rows.length ? h('button', { class: 'drawer-clear', type: 'button' }, '清空') : null;
-  const nodes = [h('hr', { class: 'drawer-sep' }), h('p', { class: 'drawer-label' }, h('span', {}, '最近閱讀'), clear), ...rows];
+  const nodes = [h('hr', { class: 'drawer-sep' }), groupTitle('recent', '最近閱讀', clear), ...rows];
   clear?.addEventListener('click', () => confirmBox('清空最近閱讀？', '清空', () => {
     clearRecent(current);
     for (const n of [...rows, clear]) n.remove();
@@ -139,8 +158,8 @@ export function siteHeader(o: HeaderOpts = {}): HTMLElement[] {
     o.items ?? [],
     // Each later group opens with a rule and its title (owner, 2026-12-06: 「最近閱讀」「設定」「外部連結」 stay).
     recentGroup(o.reading),
-    group('設定', [...(o.settings ?? []), darkToggle(), liteToggle()]),
-    group('外部連結', externalSection()));
+    group('settings', '設定', [...(o.settings ?? []), darkToggle(), liteToggle()]),
+    group('external', '外部連結', externalSection()));
   const setOpen = (open: boolean) => {
     drawer.hidden = scrim.hidden = !open;
     menu.setAttribute('aria-expanded', String(open));
