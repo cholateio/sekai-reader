@@ -7,7 +7,7 @@
   "2026-11-06": 78.130314,
   "2026-11-07": 15.220718,
   "2026-11-08": 0.085086,
-  "2026-12-05": 13.517552
+  "2026-12-05": 11.030752
  },
  "events": {
   "1": {
@@ -7992,83 +7992,83 @@
    "failures": 0,
    "eps": {
     "vsleo_01_01": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "vsleo_01_02": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "vsleo_01_03": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "vsleo_01_04": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "vsmmj_01_01": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "vsmmj_01_02": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "vsmmj_01_03": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "vsmmj_01_04": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "vsstreet_01_01": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "vsstreet_01_02": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "vsstreet_01_03": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "vsstreet_01_04": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "vswonder_01_01": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "vswonder_01_02": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "vswonder_01_03": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "vswonder_01_04": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "vsnightcode_01_01": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "vsnightcode_01_02": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "vsnightcode_01_03": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "vsnightcode_01_04": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     }
    },
@@ -8535,37 +8535,7 @@
    "assetsAt": "2026-12-05T22:25:37.059Z"
   }
  },
- "batches": [
-  {
-   "id": "msgbatch_017F13eAqsFJ3VhYVT4o5FXZ",
-   "day": "2026-12-05",
-   "eventId": 9001,
-   "sids": [
-    "vsleo_01_01",
-    "vsleo_01_02",
-    "vsleo_01_03",
-    "vsleo_01_04",
-    "vsmmj_01_01",
-    "vsmmj_01_02",
-    "vsmmj_01_03",
-    "vsmmj_01_04",
-    "vsstreet_01_01",
-    "vsstreet_01_02",
-    "vsstreet_01_03",
-    "vsstreet_01_04",
-    "vswonder_01_01",
-    "vswonder_01_02",
-    "vswonder_01_03",
-    "vswonder_01_04",
-    "vsnightcode_01_01",
-    "vsnightcode_01_02",
-    "vsnightcode_01_03",
-    "vsnightcode_01_04"
-   ],
-   "estUsd": 3.381208000000001,
-   "promptVersion": "v4-caps"
-  }
- ],
+ "batches": [],
  "knownBatches": {
   "msgbatch_019NZj12dSfVNmjjvNRg3HzJ": "2026-11-04",
   "msgbatch_01JbfNt2acE6QhAYYXQBWzED": "2026-11-04",
@@ -8974,7 +8944,7 @@
   "msgbatch_01Shn39W9wpsC1xR7BFy8TEs": "2026-12-05",
   "msgbatch_017F13eAqsFJ3VhYVT4o5FXZ": "2026-12-05"
  },
- "pendingDeploy": false,
+ "pendingDeploy": true,
  "promptVersion": "v4-caps",
  "deployedSite": "6a8447bf4e9b7a3f4466cba6a758176d038d9d75ee4d59e05beaa6461dd43cc8",
  "chibiSkel": "done",
@@ -9109,6 +9079,7 @@
   "main_lightsound_piapro": "done",
   "main_idol_piapro": "done",
   "main_street_piapro": "done",
-  "main_themepark_piapro": "done"
+  "main_themepark_piapro": "done",
+  "main_schoolrefusal_piapro": "done"
  }
 }
