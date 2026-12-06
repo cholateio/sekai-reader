@@ -52,14 +52,14 @@ TypeScript、Vite 6（沒有 UI 框架）、Spine（`@esotericsoftware/spine-web
 
 - 網站是純靜態檔：沒有後端、資料庫或帳號，也沒有可以登入或修改資料的地方。網站只有作者的 GitHub 帳號與產線能更新。
 - 劇本台詞和 AI 產生的分鏡文字一律當純文字顯示，不會被當成網頁程式執行；AI 寫的狀聲字和角色名另有長度上限。
-- 回應帶安全標頭：CSP 只允許本站的程式和 Google Fonts、不允許被其他網站用 iframe 嵌入，並關閉用不到的瀏覽器權限（相機、麥克風、定位等）。
+- 回應帶安全標頭：CSP 只允許本站的程式、Google Fonts 和 Cloudflare 的流量統計、不允許被其他網站用 iframe 嵌入，並關閉用不到的瀏覽器權限（相機、麥克風、定位等）。
 - 產線的 GitHub Actions 全部釘選到 commit SHA，外部下載的工具會比對 SHA256；GitHub 的漏洞通知與祕密掃描都已開啟。
 - 發現安全問題請到 repo 的 **Security** 分頁按「Report a vulnerability」私下回報，不要開公開 issue。
 
 ## 隱私
 
 - 瀏覽器的 localStorage 只存閱讀偏好：黑白模式、深色模式、最近讀的五話與各自的位置。
-- 網頁只載入自己的檔案和 Google Fonts（Google 會看到你的 IP）；不連任何遊戲伺服器、Sekai-World 或 Moesekai，沒有流量分析，也沒有帳號。
+- 網頁只載入自己的檔案、Google Fonts（Google 會看到你的 IP）和 Cloudflare Web Analytics 的統計程式（它會送出瀏覽的頁面、來源網址與載入效能等資料給 Cloudflare，作者只看得到彙總數字）；不連任何遊戲伺服器、Sekai-World 或 Moesekai，也沒有帳號。
 - 產線的金鑰只存在 GitHub Actions secrets，而且只交給需要它的那一個步驟。
 
 ## 授權與版權

@@ -18,7 +18,9 @@ export function inlineCode(html: string): { scripts: string[]; handlers: string[
 
 export function securityHeaders(html: string): string {
   const { scripts, handlers } = inlineCode(html);
-  const script = ["'self'", ...scripts.map(sha256), ...(handlers.length ? ["'unsafe-hashes'", ...handlers.map(sha256)] : [])];
+  // Cloudflare Web Analytics, enabled on the Pages project, injects this beacon at deploy; it reports to the
+  // site's own /cdn-cgi/rum, so connect-src stays 'self'.
+  const script = ["'self'", 'https://static.cloudflareinsights.com', ...scripts.map(sha256), ...(handlers.length ? ["'unsafe-hashes'", ...handlers.map(sha256)] : [])];
   const csp = [
     "default-src 'self'",
     `script-src ${script.join(' ')}`,
