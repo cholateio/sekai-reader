@@ -58,15 +58,47 @@ function recentLinks(current?: RecentItem): HTMLElement[] {
 }
 
 /** A drawer group: a rule, its title, its rows; nothing at all when it has no rows. */
-const group = (title: string, rows: HTMLElement[], action?: HTMLElement): HTMLElement[] =>
-  (rows.length ? [h('hr', { class: 'drawer-sep' }), h('p', { class: 'drawer-label' }, h('span', {}, title), action ?? null), ...rows] : []);
+const group = (title: string, rows: HTMLElement[]): HTMLElement[] =>
+  (rows.length ? [h('hr', { class: 'drawer-sep' }), h('p', { class: 'drawer-label' }, h('span', {}, title)), ...rows] : []);
 
-/** 最近閱讀 with its 「清空」 button at the right of the title (owner, 2026-12-07); clearing removes the group. */
+/**
+ * Asks before a destructive drawer action: one question, 取消 and the action (owner, 2026-12-07: 「簡單就好不要廢話」).
+ * Focus starts on 取消; Esc or a tap outside cancels; focus goes back to the button that opened it.
+ */
+function confirmBox(question: string, action: string, onYes: () => void, opener: HTMLElement): void {
+  const no = h('button', { class: 'btn', type: 'button' }, '取消');
+  const yes = h('button', { class: 'btn btn-strong', type: 'button' }, action);
+  const scrim = h('div', { class: 'confirm-scrim' },
+    h('div', { class: 'confirm', role: 'alertdialog', 'aria-modal': 'true', 'aria-label': question },
+      h('p', { class: 'confirm-q' }, question),
+      h('div', { class: 'confirm-btns' }, no, yes)));
+  const close = () => { scrim.remove(); opener.focus(); };
+  no.addEventListener('click', close);
+  yes.addEventListener('click', () => { close(); onYes(); });
+  scrim.addEventListener('click', e => { if (e.target === scrim) close(); });
+  // Esc closes only this box, not the drawer under it (its listener is on document).
+  scrim.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { e.stopPropagation(); close(); }
+    // Keep Tab inside the two buttons.
+    if (e.key === 'Tab') { e.preventDefault(); (document.activeElement === no ? yes : no).focus(); }
+  });
+  pageSignal().addEventListener('abort', () => scrim.remove(), { once: true });
+  document.body.append(scrim);
+  no.focus();
+}
+
+/**
+ * 最近閱讀: its title is always there (owner, 2026-12-07: 「清空後『最近閱讀』的小標要留」); 「清空」 sits at the right of
+ * the title while there is something to clear, asks first, then takes the rows and itself away.
+ */
 function recentGroup(current?: RecentItem): HTMLElement[] {
   const rows = recentLinks(current);
-  const clear = h('button', { class: 'drawer-clear', type: 'button' }, '清空');
-  const nodes = group('最近閱讀', rows, clear);
-  clear.addEventListener('click', () => { clearRecent(current); for (const n of nodes) n.remove(); });
+  const clear = rows.length ? h('button', { class: 'drawer-clear', type: 'button' }, '清空') : null;
+  const nodes = [h('hr', { class: 'drawer-sep' }), h('p', { class: 'drawer-label' }, h('span', {}, '最近閱讀'), clear), ...rows];
+  clear?.addEventListener('click', () => confirmBox('清空最近閱讀？', '清空', () => {
+    clearRecent(current);
+    for (const n of [...rows, clear]) n.remove();
+  }, clear));
   return nodes;
 }
 

@@ -53,9 +53,10 @@ test('recentList 容忍壞掉的儲存值', () => {
   pushRecent({ sid: 'event_173_01', id: 173, no: 1, title: 'a' });
   expect(recentList().length).toBe(1);
 });
-test('側邊欄：最近閱讀一組只有一個連結、用「繪名5箱 第 N 話」不用標題，無紀錄時整組不顯示；沒有團體捷徑', () => {
+test('側邊欄：最近閱讀一組只有一個連結、用「繪名5箱 第 N 話」不用標題，無紀錄時只有小標題、沒有清空；沒有團體捷徑', () => {
   mount(siteHeader({ title: 'x' }));
-  expect(drawer().textContent).not.toContain('最近閱讀');
+  expect(drawer().querySelector('.drawer-label > span')!.textContent).toBe('最近閱讀');
+  expect(drawer().querySelector('a[href^="#read-"], .drawer-clear')).toBeNull();
   expect(drawer().textContent).not.toContain('團體');
   expect(drawer().querySelector('a[href^="#library?unit="]')).toBeNull();
   pushRecent({ sid: 'event_173_01', id: 173, no: 1, title: '令人開心的消息' });
@@ -75,7 +76,7 @@ test('側邊欄：最近閱讀一組只有一個連結、用「繪名5箱 第 N 
   a.dispatchEvent(new MouseEvent('click', { bubbles: true }));
   expect(drawer().hidden).toBe(true);
 });
-test('側邊欄：首頁與本頁導覽 → 最近閱讀 → 設定 → 外部連結，每組一條分隔線加小標題；閱讀頁沒有最近閱讀那組', () => {
+test('側邊欄：首頁與本頁導覽 → 最近閱讀 → 設定 → 外部連結，每組一條分隔線加小標題；閱讀頁不列正在讀的那一期', () => {
   pushRecent({ sid: 'event_173_01', id: 173, no: 1, title: 'a' });
   mount(siteHeader({ title: 'x', items: [navLink('#event-173', '這期的話數列表')], settings: [document.createElement('button')] }));
   const kids = [...drawer().children];
@@ -103,7 +104,8 @@ test('側邊欄：首頁與本頁導覽 → 最近閱讀 → 設定 → 外部�
   localStorage.removeItem('sekai-reader:recent');
   pushRecent(R.b1);
   mount(siteHeader({ title: 'x', reading: R.b1 }));
-  expect(labels()).toEqual(['設定', '外部連結']);
+  expect(labels()).toEqual(['最近閱讀', '設定', '外部連結']);
+  expect(drawer().querySelector('a[href^="#read-"], .drawer-clear')).toBeNull();
 });
 test('側邊欄外部連結：榜線工具在每頁都有，開新分頁、不帶來源', () => {
   mount(siteHeader({ title: 'x' }));
@@ -570,7 +572,32 @@ test('閱讀頁的最近閱讀照「開了這一話之後」的清單畫：同�
   expect(recentList().map(r => r.sid)).toEqual(['wl_night_02_01', 'event_173_02', 'event_172_01']);
 });
 
-test('最近閱讀的「清空」：在小標題那一行最右邊，按了清掉清單與續讀位置、整組消失；收藏不動；閱讀頁留著正在讀的那一話', () => {
+/** Presses 「清空」 and answers the confirm box: 'yes' clears, 'no' / 'esc' / 'outside' cancel. */
+function clearVia(answer: 'yes' | 'no' | 'esc' | 'outside' = 'yes'): void {
+  (drawer().querySelector('button.drawer-clear') as HTMLButtonElement).click();
+  const scrim = document.querySelector('.confirm-scrim') as HTMLElement;
+  if (answer === 'esc') scrim.querySelector('.confirm')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  else if (answer === 'outside') scrim.click();
+  else ([...scrim.querySelectorAll('button')].find(b => b.textContent === (answer === 'yes' ? '清空' : '取消')) as HTMLButtonElement).click();
+}
+test('清空先問一次：「清空最近閱讀？」取消／清空，焦點在取消；取消、Esc、點框外都不清，Esc 不關側邊欄', () => {
+  pushRecent(R.c1); pushRecent(R.a1);
+  mount(siteHeader({ title: 'x' }));
+  open();
+  (drawer().querySelector('button.drawer-clear') as HTMLButtonElement).click();
+  const box = document.querySelector('.confirm-scrim [role="alertdialog"]')!;
+  expect(box.textContent).toBe('清空最近閱讀？取消清空');
+  expect(document.activeElement!.textContent).toBe('取消');
+  (box.querySelector('button') as HTMLButtonElement).click();
+  for (const a of ['no', 'esc', 'outside'] as const) {
+    clearVia(a);
+    expect(document.querySelector('.confirm-scrim')).toBeNull();
+    expect(recentList().length).toBe(2);
+    expect(drawer().hidden).toBe(false);
+  }
+  expect(document.activeElement!.classList.contains('drawer-clear')).toBe(true);
+});
+test('最近閱讀的「清空」：在小標題那一行最右邊，確認後清掉清單與續讀位置，小標題留著、清空消失；收藏不動；閱讀頁留著正在讀的那一話', () => {
   for (const r of [R.c1, R.b1, R.a1]) { pushRecent(r); prefs.set(`pos:${r.sid}`, 0.5); }
   toggleFav(173);
   mount(siteHeader({ title: 'x' }));
@@ -578,17 +605,17 @@ test('最近閱讀的「清空」：在小標題那一行最右邊，按了清�
   const btn = label.querySelector('button.drawer-clear') as HTMLButtonElement;
   expect([label.firstElementChild!.textContent, btn.textContent, label.lastElementChild]).toEqual(['最近閱讀', '清空', btn]);
   open();
-  btn.click();
+  clearVia('yes');
   expect(drawer().hidden).toBe(false);
-  expect(drawer().querySelector('a[href^="#read-"]')).toBeNull();
-  expect([...drawer().querySelectorAll('.drawer-label > span:first-child')].map(l => l.textContent)).toEqual(['設定', '外部連結']);
-  expect(drawer().querySelectorAll('hr.drawer-sep').length).toBe(2);
+  expect(drawer().querySelector('a[href^="#read-"], .drawer-clear')).toBeNull();
+  expect([...drawer().querySelectorAll('.drawer-label > span:first-child')].map(l => l.textContent)).toEqual(['最近閱讀', '設定', '外部連結']);
+  expect(drawer().querySelectorAll('hr.drawer-sep').length).toBe(3);
   expect(recentList()).toEqual([]);
   expect(prefs.keys().filter(k => k.startsWith('pos:'))).toEqual([]);
   expect(favIds()).toEqual([173]);
   for (const r of [R.c1, R.b1, R.a1]) { pushRecent(r); prefs.set(`pos:${r.sid}`, 0.5); }
   mount(siteHeader({ title: 'x', reading: R.a1 }));
-  (drawer().querySelector('button.drawer-clear') as HTMLButtonElement).click();
+  clearVia('yes');
   expect(recentList().map(r => r.sid)).toEqual(['event_173_01']);
   expect(prefs.keys().filter(k => k.startsWith('pos:'))).toEqual(['pos:event_173_01']);
   expect(keepsPosition('event_173_01')).toBe(true);
@@ -599,7 +626,7 @@ test('清空：留著沒關、正在讀的那一話已被其他分頁擠出清�
   mount(siteHeader({ title: 'x', reading: R.a1 }));
   for (const r of [R.b1, R.c1, R.d1]) { pushRecent(r); prefs.set(`pos:${r.sid}`, 0.5); } // another tab
   expect(keepsPosition('event_173_01')).toBe(false);
-  (drawer().querySelector('button.drawer-clear') as HTMLButtonElement).click();
+  clearVia('yes');
   expect(recentList().map(r => r.sid)).toEqual(['event_173_01']);
   expect(keepsPosition('event_173_01')).toBe(true);
   expect(prefs.keys().filter(k => k.startsWith('pos:'))).toEqual([]);
@@ -613,7 +640,7 @@ test('清空：另一個分頁在清空途中寫入同樣長度的新清單時�
     localStorage.setItem('sekai-reader:recent', JSON.stringify([R.b1]));
     return ['pos:event_172_01'];
   });
-  (drawer().querySelector('button.drawer-clear') as HTMLButtonElement).click();
+  clearVia('yes');
   keys.mockRestore();
   expect(prefs.get('pos:event_172_01', 0)).toBe(0.4);
 });

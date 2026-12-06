@@ -195,7 +195,7 @@ a.drawer-item { text-decoration: none; color: inherit; }
 .drawer-sep { border: 0; border-top: 1px solid var(--line); margin: 8px 0; width: 100%; }
 /* Laid out like a drawer row (same padding), so title → first row is the same step as row → row (owner, 2026-12-07). */
 .drawer-label { margin: 0; padding: 11px 4px; line-height: calc(14px * 1.7); font-family: var(--font-mono); font-size: 11.5px; color: var(--muted); display: flex; align-items: center; justify-content: space-between; }
-.drawer-clear { min-height: 32px; margin: -8px 0; padding: 0 0 0 12px; border: 0; background: none; font: inherit; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+.drawer-clear { min-height: 32px; margin: -8px 0; padding: 0 0 0 12px; border: 0; background: none; font: inherit; color: var(--muted); text-decoration: underline; text-underline-offset: 2px; }
 .drawer-item .switch { width: 34px; height: 20px; border-radius: 999px; background: var(--line); position: relative; flex: none; transition: background .15s; }
 .drawer-item .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--knob); transition: transform .15s; }
 .drawer-item[aria-pressed="true"] .switch { background: var(--accent); }
@@ -236,10 +236,15 @@ a.drawer-item { text-decoration: none; color: inherit; }
 .fav-btn { min-height: 44px; padding: 0 0 0 12px; border: 0; background: none; font: inherit; font-size: 13.5px; color: var(--muted); }
 .fav-btn[aria-pressed="true"] { color: var(--ink); }
 .missing-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 0; }
+.confirm-scrim { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 24px; background: rgba(0, 0, 0, .45); }
+.confirm { width: min(300px, 100%); padding: 20px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); display: grid; gap: 18px; }
+.confirm-q { margin: 0; font-size: 15px; color: var(--ink); }
+.confirm-btns { display: flex; justify-content: flex-end; gap: 8px; }
 .btn {
   display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border: 1px solid var(--line); border-radius: 999px;
   background: var(--surface); color: var(--ink); text-decoration: none; font-size: 14px;
 }
+.btn.btn-strong { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 
 /* Back-to-top: list pages only (hidden on the reader by the router), after 1.5 screens of scrolling. */
 .to-top {
