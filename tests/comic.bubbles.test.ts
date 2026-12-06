@@ -145,6 +145,31 @@ test('fitBubbles：特寫格與拍點格的小人在旁邊，尾巴維持固定�
   expect(tip(r3)[1]).toBeLessThanOrEqual(95 - 2 + 0.01);
 });
 
+test('aim：下一個框不在尾巴下方（左右錯開）時不截短尾巴', () => {
+  const who = speakerKey(line.who);
+  const a = bubble(line, 'l', 'round'), b = bubble(line, 'r', 'round'), f = fig(who);
+  const root = h('div', { class: 'pn' }, h('div', { class: 'bubbles' }, a, b), f);
+  at(a, 0, 0, 200, 60);
+  at(b, 260, 82, 140, 60);
+  at(f, 40, 300, 120, 100);
+  fitBubbles(root);
+  // Not capped at b's frame (95 in a's canvas): the tip drops the full aimed length below a's frame at 79.
+  expect(tip(root)[1]).toBeGreaterThan(95);
+});
+
+test('aim：斜向尾巴只看實際畫出的範圍，下一個框沒擋到就不截短', () => {
+  const who = speakerKey(line.who);
+  const a = bubble(line, 'l', 'round'), b = bubble(line, 'r', 'round'), f = fig(who);
+  const root = h('div', { class: 'pn' }, h('div', { class: 'bubbles' }, a, b), f);
+  at(a, 0, 0, 200, 60);
+  // The figure is far below and a little right: the tail leaves near x=177 and drifts only a few px right, so a
+  // bubble starting at x=205 is clear of it (a ±TAIL_MAX box would have reached x=211 and capped it).
+  at(b, 205, 82, 160, 60);
+  at(f, 240, 900, 120, 100);
+  fitBubbles(root);
+  expect(tip(root)[1]).toBeGreaterThan(95);
+});
+
 test('fitBubbles：名牌比對話框寬時，對話框加寬到容得下名牌（不超過所在欄寬）', () => {
   const bb = bubble(line, 'r', 'round');
   const np = h('span', { class: 'np' }, '年幼的一歌');

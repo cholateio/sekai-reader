@@ -74,12 +74,12 @@ test('split 有 cam 時兩半格以它為中心左右錯開', () => {
   const pos = [...root.querySelectorAll('.split .bgl')].map(e => (e as HTMLElement).style.backgroundPosition);
   expect(pos).toEqual(['25% 30%', '75% 30%']);
 });
-test('心聲框左右交錯不受背景層影響', () => {
+test('心聲框的位置不受背景層影響（旁白加一人心聲：整組置中）', () => {
   const b = syntheticBoard();
   b.panels.splice(11, 2, { t: 'talk', l: [8] }, { t: 'mono', l: [9, 10] });
   const root = renderComic(ep, b, art, { bgUrl: id => `/bg/${id}.webp` });
-  const sides = [...root.querySelectorAll('[data-r="9"], [data-r="10"]')].map(c => ['l', 'r'].find(s => c.classList.contains(s)));
-  expect(sides).toEqual(['l', 'r']);
+  const sides = [...root.querySelectorAll('[data-r="9"], [data-r="10"]')].map(c => ['l', 'r', 'c'].find(s => c.classList.contains(s)));
+  expect(sides).toEqual(['c', 'c']);
 });
 
 const render = (b = syntheticBoard()) => renderComic(ep, b, art, { bgUrl: () => null });

@@ -1,6 +1,6 @@
 import type { CharacterArt, ArtSize } from '../../art/CharacterArt';
 import { artRequest } from '../../art/CharacterArt';
-import { plateColor, resolveCharacter, SIDE_COLOR } from '../../data/characters';
+import { plateCharacter, plateColor, resolveCharacter, SIDE_COLOR } from '../../data/characters';
 import type { Episode, Line } from '../../scenario/types';
 import { stripParen } from '../../scenario/text';
 import type { Panel } from '../../storyboard/types';
@@ -58,14 +58,33 @@ function chip(ctx: PanelCtx, line: Line | undefined, side: Side, size: ArtSize =
 /** Where the k-th of n figures in a row stands: the left half faces right, the right half left (to the middle). */
 const rowSide = (k: number, n: number): Side => (k < Math.floor(n / 2) ? 'l' : n % 2 && k === (n - 1) / 2 ? 'c' : 'r');
 
+/**
+ * Where each speaker of a panel stands: the scene's side (speakerSide), except that when exactly two speakers share
+ * one, the one met later in the scene crosses over for this panel only, figure and bubbles together (owner
+ * 2026-12-06: two people on one side stacked their bubbles and the upper tail could not reach its speaker). With
+ * three or more, two must share a side anyway, so the scene's sides stand. bubbles() and stage() both call this with
+ * the same lines, so a figure and its bubbles never part.
+ */
+function panelSides(ctx: PanelCtx, L: Line[]): (name: string) => Side {
+  const scene = (name: string) => ctx.sides.side(name);
+  const who = [...new Map(L.filter(x => x.who).map(x => [speakerKey(x.who), x.who])).values()];
+  // A merged line (「一歌、咲希」) is two people already, and its figures stand by their own names, not the label's.
+  if (who.some(n => splitSpeaker(n).length > 1)) return scene;
+  if (who.length !== 2 || scene(who[0]) !== scene(who[1])) return scene;
+  const mover = speakerKey(ctx.sides.rank(who[0]) > ctx.sides.rank(who[1]) ? who[0] : who[1]);
+  const across: Side = scene(who[0]) === 'l' ? 'r' : 'l';
+  return name => (speakerKey(name) === mover ? across : scene(name));
+}
+
 function stage(ctx: PanelCtx, L: Line[]): HTMLElement | null {
+  const sideOf = panelSides(ctx, L);
   const firsts = new Map<string, [Line, Member]>();
   for (const x of L) for (const m of ctx.cast.speakers(x).figures) {
     const key = `${speakerKey(m.name)}|${m.chibi ?? ''}`;
     if (!firsts.has(key)) firsts.set(key, [x, m]);
   }
   if (!firsts.size) return null;
-  const byside = (s: Side) => [...firsts.values()].filter(([, m]) => ctx.sides.side(m.name) === s).map(([x, m]) => figure(ctx, x, m, s));
+  const byside = (s: Side) => [...firsts.values()].filter(([, m]) => sideOf(m.name) === s).map(([x, m]) => figure(ctx, x, m, s));
   return h('div', { class: 'stage' }, h('span', { class: 'side' }, byside('l')), h('span', { class: 'side' }, byside('r')));
 }
 
@@ -82,8 +101,23 @@ function bub(ctx: PanelCtx, p: Panel, x: Line, side: Side, extra = '', text?: st
   return el;
 }
 
-const bubbles = (ctx: PanelCtx, p: Panel, L: Line[], extra = '', side?: Side) =>
-  h('div', { class: 'bubbles' }, L.map(x => bub(ctx, p, x, side ?? ctx.sides.side(x.who), extra)));
+/** A speaker's run of stacked bubbles keeps one tail, on the last (owner 2026-12-06): an upper tail could only stub
+ *  into the bubble below. A run is the whole speaker label (「一歌、真堂」 then 「一歌、咲希」 are two speakers),
+ *  not data-who, which is only the figure a tail aims at. */
+function oneTailPerRun(L: Line[], els: HTMLElement[]): HTMLElement[] {
+  els.forEach((el, k) => {
+    const next = L[k + 1];
+    if (L[k].who && next && speakerKey(next.who) === speakerKey(L[k].who)) el.dataset.tail = 'none';
+  });
+  return els;
+}
+
+function bubbles(ctx: PanelCtx, p: Panel, L: Line[], extra = '', side?: Side): HTMLElement {
+  const sideOf = panelSides(ctx, L);
+  const els = L.map(x => bub(ctx, p, x, side ?? sideOf(x.who), extra));
+  // Not where the figure stands beside the bubbles (a fixed side): each tail reaches it there.
+  return h('div', { class: 'bubbles' }, side ? els : oneTailPerRun(L, els));
+}
 
 /**
  * Names every speaker a bubble's panel (or inset) does not show as a figure on a plate on that bubble: side
@@ -107,8 +141,8 @@ function namePlates(box: HTMLElement) {
     bb.classList.add('named');
     const np = h('span', { class: 'np' }, text);
     // A main character's plate takes their colour, softened; merged and side speakers keep the grey of comic.css.
-    // 「年幼的一歌」 is still 一歌: a younger or other self named as 「…的＋name」 takes the same colour.
-    const color = (resolveCharacter(text) ?? resolveCharacter(/的([^的、]+)$/.exec(text)?.[1] ?? ''))?.color;
+    // 「年幼的一歌」 and 「繪名的聲音」 take that character's colour too (plateCharacter).
+    const color = plateCharacter(text)?.color;
     if (color) { np.classList.add('own'); np.style.setProperty('--plate', plateColor(color)); }
     bb.prepend(np);   // first, so a screen reader says who before what
   }
@@ -187,13 +221,13 @@ export function buildPanel(p: Panel, ctx: PanelCtx): HTMLElement {
     case 'impact':
       return pn('impact', p.sfx ? h('span', { class: 'sfx', 'aria-hidden': 'true' }, p.sfx) : null,
         // Every figure of the line: 「鏡音連、鏡音連」 is two of him meeting.
-        L.map(x => bub(ctx, p, x, 'c', ' huge')), h('div', { class: 'center cast' }, row(ctx, L[0])));
+        oneTailPerRun(L, L.map(x => bub(ctx, p, x, 'c', ' huge'))), h('div', { class: 'center cast' }, row(ctx, L[0])));
     case 'reveal': {
       const x = L[0];
       const m = x ? (p.big === 'num' ? x.body.match(/\d[\d,]{2,}/) : p.big === 'quote' ? x.body.match(/「([^」]+)」/) : null) : null;
       const big = m ? (m[1] ?? m[0]) : '';
       return pn('reveal', big ? h('div', { class: 'bigtxt', 'aria-hidden': 'true' }, big) : null,
-        L.map(y => bub(ctx, p, y, 'c', ' small')), chip(ctx, x, 'c'));
+        oneTailPerRun(L, L.map(y => bub(ctx, p, y, 'c', ' small'))), chip(ctx, x, 'c'));
     }
     case 'shout': {
       const r = L[0]?.r ?? 0;
@@ -203,13 +237,27 @@ export function buildPanel(p: Panel, ctx: PanelCtx): HTMLElement {
       const members = names.map((n, k) => ctx.cast.member(n, r, names.slice(0, k).filter(o => o === n).length)).filter((m): m is Member => !!m);
       const none = { r, who: '' } as Line;
       return pn('shout-pn', h('div', { class: 'shout-wrap' },
-        L.map(x => bub(ctx, p, x, 'c', ' huge', unquote(x.body)))),
+        oneTailPerRun(L, L.map(x => bub(ctx, p, x, 'c', ' huge', unquote(x.body))))),
         // A row of figures: the left half faces right, the right half faces left (towards the middle).
         h('div', { class: 'cast' }, members.map((m, k) => figure(ctx, none, m, rowSide(k, members.length)))));
     }
-    case 'mono':
-      return pn('mono', h('div', { class: 'bubbles' },
-        L.map((x, k) => bub(ctx, p, x, k % 2 ? 'r' : 'l', '', x.who ? stripParen(x.body) : x.body))));
+    case 'mono': {
+      // No figures here, so a tail would point at nobody: the plate names the thinker (owner 2026-12-06: one
+      // thinker's tails pointing left then right read as two people). One thinker's run keeps its side, the side
+      // flips only when the thinker changes (narration never counts), and a panel of one thinker is centred.
+      const thinkers = new Set(L.filter(x => x.who).map(x => speakerKey(x.who)));
+      let side: Side = thinkers.size < 2 ? 'c' : 'l', last = '';
+      return pn('mono', h('div', { class: 'bubbles' }, L.map(x => {
+        const key = x.who ? speakerKey(x.who) : '';
+        if (key && thinkers.size > 1) {
+          if (last && key !== last) side = side === 'l' ? 'r' : 'l';
+          last = key;
+        }
+        const el = bub(ctx, p, x, side, '', x.who ? stripParen(x.body) : x.body);
+        el.dataset.tail = 'none';
+        return el;
+      })));
+    }
     case 'sfx':
       return pn(`sfx-pn${tone}`, h('span', { class: 'sfx ink', 'aria-hidden': 'true' }, p.sfx ?? ''),
         L.length ? bubbles(ctx, p, L) : null, stage(ctx, L));

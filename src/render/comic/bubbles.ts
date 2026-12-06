@@ -1,26 +1,32 @@
-import { resolveCharacter } from '../../data/characters';
+import { resolveCharacter, voiceOf } from '../../data/characters';
 import type { Line } from '../../scenario/types';
 import type { BubbleShape } from '../../storyboard/types';
 import { h } from '../dom';
-import { drawBubble, type Aim, type Tail } from './bubbleSvg';
+import { drawBubble, TAIL_MAX, type Aim, type Tail } from './bubbleSvg';
 
 export type Side = 'l' | 'r' | 'c';
 
-/** One key per character however the script spells the name; bubbles and figures carry it as data-who. */
-export const speakerKey = (name: string): string => String(resolveCharacter(name)?.id ?? name);
+/** One key per character however the script spells the name; bubbles and figures carry it as data-who. A voice
+ *  (「繪名的聲音」) shares its character's key, so it keeps her side and a tail aims at her figure if she is shown. */
+export const speakerKey = (name: string): string => {
+  const n = voiceOf(name);
+  return String(resolveCharacter(n)?.id ?? n);
+};
 
-export function speakerSide(): { side(name: string): Side; reset(): void } {
-  let sides = new Map<string, Side>();
-  let next = 0;
+/** side: where a speaker stands in the scene, left and right by first appearance. rank: that first-appearance order
+ *  (assigning a side if the speaker has none yet). reset at a scene change. */
+export function speakerSide(): { side(name: string): Side; rank(name: string): number; reset(): void } {
+  let order = new Map<string, number>();
+  const rank = (name: string): number => {
+    const key = speakerKey(name);
+    let k = order.get(key);
+    if (k === undefined) { k = order.size; order.set(key, k); }
+    return k;
+  };
   return {
-    side(name: string): Side {
-      if (!name) return 'c';
-      const key = speakerKey(name);
-      let s = sides.get(key);
-      if (!s) { s = next++ % 2 ? 'r' : 'l'; sides.set(key, s); }
-      return s;
-    },
-    reset() { sides = new Map(); next = 0; },
+    side: (name: string): Side => (!name ? 'c' : rank(name) % 2 ? 'r' : 'l'),
+    rank,
+    reset() { order = new Map(); },
   };
 }
 
@@ -66,9 +72,17 @@ function aimOf(bb: HTMLElement): Aim | undefined {
   if (!b.width || !f.width) return undefined;
   // Frames are drawn 3px outside their boxes (bubbleSvg frame()): this frame ends at b.bottom + 3 and the next
   // stacked one starts at next.top - 3; 2px more keeps the tip clear of that outline's stroke.
+  // Only a bubble that is under the tail caps it. The tail's footprint mirrors aimedTail (bubbleSvg.ts): it leaves
+  // the frame's bottom edge at most 23px in from a corner and runs at most TAIL_MAX along the line to the head;
+  // 12px more covers its base and stroke.
   const next = bb.nextElementSibling?.classList.contains('bb') ? bb.nextElementSibling.getBoundingClientRect() : null;
-  const room = next && next.height ? Math.max(0, next.top - 3 - (b.bottom + 3) - 2) : undefined;
-  return { x: round1(f.left + f.width / 2 - b.left + PAD), y: round1(f.top + f.height * 0.2 - b.top + PAD), room };
+  const fx = f.left + f.width / 2, fy = f.top + f.height * 0.2;
+  const s = Math.min(Math.max(b.left + 23, fx), Math.max(b.left + 23, b.right - 23));
+  const d = Math.hypot(fx - s, fy - (b.bottom + 3)) || 1;
+  const e = s + ((fx - s) / d) * Math.min(TAIL_MAX, Math.max(0, d - 6));
+  const under = !!next && next.height > 0 && next.left - 3 < Math.max(s, e) + 12 && next.right + 3 > Math.min(s, e) - 12;
+  const room = under ? Math.max(0, next!.top - 3 - (b.bottom + 3) - 2) : undefined;
+  return { x: round1(fx - b.left + PAD), y: round1(f.top + f.height * 0.2 - b.top + PAD), room };
 }
 
 /** (Re)draws every bubble outline under `root` from its current layout size; zero-size bubbles are skipped. */

@@ -77,6 +77,84 @@ test('說話者左右交替、換場重置', () => {
   s.reset();
   expect(s.side('咲希')).toBe('l');
 });
+test('「繪名的聲音」與繪名同一側；「年幼的一歌的聲音」與「年幼的一歌」同一側', () => {
+  const s = speakerSide();
+  expect([s.side('繪名'), s.side('瑞希'), s.side('繪名的聲音')]).toEqual(['l', 'r', 'l']);
+  expect([s.side('年幼的一歌'), s.side('年幼的一歌的聲音')]).toEqual(['l', 'l']);
+});
+test('同格兩人撞同一側時，場景裡較晚出場的那位這格換到另一側，小人和框一起換；三人格維持場景側別', () => {
+  const e = syntheticEpisode();
+  const [a, b2, c, d] = e.lines.slice(0, 4);
+  a.who = '一歌'; b2.who = '咲希'; c.who = '穗波'; d.who = '一歌';
+  const b = syntheticBoard();
+  // Scene sides: 一歌 l, 咲希 r, 穗波 l. Panel 2 holds 穗波 and 一歌 (both l): 穗波, met later, crosses to r.
+  b.panels = [{ t: 'talk', l: [a.r, b2.r] }, { t: 'talk', l: [c.r, d.r] }, { t: 'talk', l: e.lines.slice(4).map(l => l.r) }];
+  const pn = renderComic(e, b, art, opts).querySelectorAll('.pn')[1];
+  const sideOf = (el: Element) => ['l', 'r', 'c'].find(x => el.classList.contains(x));
+  expect([c.r, d.r].map(r => sideOf(pn.querySelector(`[data-r="${r}"]`)!))).toEqual(['r', 'l']);
+  const [left, right] = [...pn.querySelectorAll('.stage > .side')];
+  expect(right.querySelector(`.cc[data-who="${resolveCharacter('穗波')!.id}"]`)).not.toBeNull();
+  expect(left.querySelector(`.cc[data-who="${resolveCharacter('一歌')!.id}"]`)).not.toBeNull();
+});
+test('同格同一人連續的框只有最後一個畫尾巴；換人就各自有尾巴', () => {
+  const e = syntheticEpisode();
+  const [a, b2, c] = e.lines.slice(0, 3);
+  a.who = '一歌'; b2.who = '一歌'; c.who = '咲希';
+  for (const l of [a, b2, c]) l.body = '今天也一起練習吧。';
+  const b = syntheticBoard();
+  b.panels = [{ t: 'talk', l: [a.r, b2.r, c.r] }, { t: 'talk', l: e.lines.slice(3).map(l => l.r) }];
+  const pn = renderComic(e, b, art, opts).querySelector('.pn')!;
+  expect([a.r, b2.r, c.r].map(r => pn.querySelector<HTMLElement>(`[data-r="${r}"]`)!.dataset.tail)).toEqual(['none', 'l', 'r']);
+});
+test('同一人連續的框夾著沒有尾巴的形狀時，仍只有最後一個可以有尾巴', () => {
+  const e = syntheticEpisode();
+  const [a, b2, c] = e.lines.slice(0, 3);
+  a.who = '一歌'; b2.who = '一歌'; c.who = '一歌';
+  for (const l of [a, b2, c]) l.body = '今天也一起練習吧。';
+  const b = syntheticBoard();
+  b.panels = [{ t: 'talk', l: [a.r, b2.r, c.r], cut: [b2.r] }, { t: 'talk', l: e.lines.slice(3).map(l => l.r) }];
+  const pn = renderComic(e, b, art, opts).querySelector('.pn')!;
+  expect([a.r, b2.r, c.r].map(r => pn.querySelector<HTMLElement>(`[data-r="${r}"]`)!.dataset.tail)).toEqual(['none', 'none', 'l']);
+});
+test('合說的一句加上另一人：實際三人，維持場景側別', () => {
+  const e = syntheticEpisode();
+  const [a, b2, c, d] = e.lines.slice(0, 4);
+  a.who = '一歌'; b2.who = '咲希'; c.who = '穗波、咲希'; d.who = '一歌';
+  const b = syntheticBoard();
+  // Scene: 一歌 l, 咲希 r, 「穗波、咲希」 l — the label and 一歌 share l, but the panel holds three people.
+  b.panels = [{ t: 'talk', l: [a.r, b2.r] }, { t: 'talk', l: [c.r, d.r] }, { t: 'talk', l: e.lines.slice(4).map(l => l.r) }];
+  const pn = renderComic(e, b, art, opts).querySelectorAll('.pn')[1];
+  expect([c.r, d.r].map(r => ['l', 'r'].find(x => pn.querySelector(`[data-r="${r}"]`)!.classList.contains(x)))).toEqual(['l', 'l']);
+});
+test('合說的兩句第一人相同（一歌、真堂／一歌、咲希）是不同說話者，各自保留尾巴', () => {
+  const e = syntheticEpisode();
+  const [a, b2] = e.lines.slice(0, 2);
+  a.who = '一歌、真堂'; b2.who = '一歌、咲希';
+  for (const l of [a, b2]) l.body = '今天也一起練習吧。';
+  const b = syntheticBoard();
+  b.panels = [{ t: 'talk', l: [a.r, b2.r] }, { t: 'talk', l: e.lines.slice(2).map(l => l.r) }];
+  const pn = renderComic(e, b, art, opts).querySelector('.pn')!;
+  expect(pn.querySelector<HTMLElement>(`[data-r="${a.r}"]`)!.dataset.tail).not.toBe('none');
+});
+test('揭曉格同一人連續的框也只有最後一個畫尾巴', () => {
+  const e = syntheticEpisode();
+  const [a, b2] = e.lines.slice(0, 2);
+  a.who = '一歌'; b2.who = '一歌';
+  for (const l of [a, b2]) l.body = '今天也一起練習吧。';
+  const b = syntheticBoard();
+  b.panels = [{ t: 'reveal', l: [a.r, b2.r] }, { t: 'talk', l: e.lines.slice(2).map(l => l.r) }];
+  const pn = renderComic(e, b, art, opts).querySelector('.pn')!;
+  expect([a.r, b2.r].map(r => pn.querySelector<HTMLElement>(`[data-r="${r}"]`)!.dataset.tail)).toEqual(['none', 'c']);
+});
+test('三人同格維持場景側別', () => {
+  const e = syntheticEpisode();
+  const [a, b2, c] = e.lines.slice(0, 3);
+  a.who = '一歌'; b2.who = '咲希'; c.who = '穗波';
+  const b = syntheticBoard();
+  b.panels = [{ t: 'talk', l: [a.r, b2.r, c.r] }, { t: 'talk', l: e.lines.slice(3).map(l => l.r) }];
+  const pn = renderComic(e, b, art, opts).querySelector('.pn')!;
+  expect([a.r, b2.r, c.r].map(r => ['l', 'r'].find(x => pn.querySelector(`[data-r="${r}"]`)!.classList.contains(x)))).toEqual(['l', 'r', 'l']);
+});
 test('姓＋名與名同一側', () => {
   const s = speakerSide();
   expect(s.side('一歌')).toBe('l');
@@ -336,6 +414,27 @@ test('獨白格不畫人物，所以說話者（主要角色也一樣）掛名�
   expect([...pn.querySelectorAll('.bb')].map(bb => bb.querySelector('.np')?.textContent ?? null)).toEqual(['一歌', null, '咲希']);
 });
 
+test('獨白格不畫尾巴；同一人連想留在同一側，換人才換邊，旁白不算換人', () => {
+  const e = syntheticEpisode();
+  const [a, b2, n, c] = e.lines.slice(0, 4);
+  a.who = '一歌'; b2.who = '一歌'; n.who = ''; c.who = '咲希';
+  const b = syntheticBoard();
+  b.panels = [{ t: 'mono', l: [a.r, b2.r, n.r, c.r] }, { t: 'talk', l: e.lines.slice(4).map(l => l.r) }];
+  const bbs = [...renderComic(e, b, art, opts).querySelectorAll<HTMLElement>('.pn.mono .bb')];
+  expect(bbs.map(bb => bb.dataset.tail)).toEqual(['none', 'none', 'none', 'none']);
+  expect(bbs.map(bb => ['l', 'r', 'c'].find(s => bb.classList.contains(s)))).toEqual(['l', 'l', 'l', 'r']);
+});
+
+test('只有一人的獨白格整組置中', () => {
+  const e = syntheticEpisode();
+  const [a, b2] = e.lines.slice(0, 2);
+  a.who = '一歌'; b2.who = '一歌';
+  const b = syntheticBoard();
+  b.panels = [{ t: 'mono', l: [a.r, b2.r] }, { t: 'talk', l: e.lines.slice(2).map(l => l.r) }];
+  const bbs = [...renderComic(e, b, art, opts).querySelectorAll<HTMLElement>('.pn.mono .bb')];
+  expect(bbs.every(bb => bb.classList.contains('c') && bb.dataset.tail === 'none')).toBe(true);
+});
+
 test('「年幼的一歌」的名牌也用一歌的代表色；沒有小人的特寫格不畫臉紅', () => {
   const young = structuredClone(ep);
   const b = syntheticBoard();
@@ -346,4 +445,19 @@ test('「年幼的一歌」的名牌也用一歌的代表色；沒有小人的�
   expect(pn.classList.contains('nofig')).toBe(true);
   expect(pn.querySelector<HTMLElement>('.np.own')!.style.getPropertyValue('--plate')).toBe(plateColor(resolveCharacter('一歌')!.color));
   expect(pn.querySelector('.blush')).toBeNull();
+});
+
+test('「繪名的聲音」掛繪名代表色的名牌、名牌寫全名、不畫小人；「瑞希母親的聲音」維持灰色', () => {
+  const e = structuredClone(ep);
+  const b = syntheticBoard();
+  const [r1, r2] = e.lines.slice(0, 2).map(l => l.r);
+  b.panels = [{ t: 'talk', l: [r1, r2] }, { t: 'talk', l: e.lines.slice(2).map(l => l.r) }];
+  e.lines.find(l => l.r === r1)!.who = '繪名的聲音';
+  e.lines.find(l => l.r === r2)!.who = '瑞希母親的聲音';
+  const root = renderComic(e, b, art, opts);
+  const voice = root.querySelector<HTMLElement>(`[data-r="${r1}"]`)!, other = root.querySelector<HTMLElement>(`[data-r="${r2}"]`)!;
+  expect(voice.querySelector('.np')!.textContent).toBe('繪名的聲音');
+  expect(voice.querySelector<HTMLElement>('.np.own')!.style.getPropertyValue('--plate')).toBe(plateColor(resolveCharacter('繪名')!.color));
+  expect(other.querySelector('.np')!.classList.contains('own')).toBe(false);
+  expect(voice.closest('.pn')!.querySelector(`.cc[data-who="${resolveCharacter('繪名')!.id}"]`)).toBeNull();
 });

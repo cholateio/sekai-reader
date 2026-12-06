@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { CHARS } from '../src/app/catalog';
-import { inkFor, plateColor, resolveCharacter, SIDE_COLOR } from '../src/data/characters';
+import { inkFor, plateCharacter, plateColor, resolveCharacter, SIDE_COLOR } from '../src/data/characters';
 import { moodOf } from '../src/scenario/mood';
 
 test('名或姓＋名解析成同一角色', () => {
@@ -35,4 +35,13 @@ test('名牌底色：26 個角色淡化後配深色字，對比都有 4.5:1', ()
     expect(plate).toMatch(/^#[0-9a-f]{6}$/);
     expect((lum(plate) + 0.05) / (lum('#1b2130') + 0.05), c.given).toBeGreaterThanOrEqual(4.5);
   }
+});
+test('名牌角色：聲音、歌聲、「…的＋角色名」都對到主要角色；親屬與配角不算', () => {
+  const id = (n: string) => plateCharacter(n)?.id ?? null;
+  expect(id('繪名的聲音')).toBe(resolveCharacter('繪名')!.id);
+  expect(id('未來的歌聲')).toBe(resolveCharacter('未來')!.id);
+  expect(id('年幼的一歌的聲音')).toBe(resolveCharacter('一歌')!.id);
+  expect(id('年幼的一歌')).toBe(resolveCharacter('一歌')!.id);
+  for (const n of ['瑞希母親的聲音', '冬彌父親的聲音', '同學A的聲音', '真冬的母親', '瑞希姊姊的聲音']) expect(id(n)).toBeNull();
+  expect(resolveCharacter('繪名的聲音')).toBeNull();
 });

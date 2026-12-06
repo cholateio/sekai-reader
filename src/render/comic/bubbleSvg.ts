@@ -12,7 +12,7 @@ const NS = 'http://www.w3.org/2000/svg';
 const INK_W = 2.5;
 const TAIL_DROP = 12;
 /** Longest aimed tail: stacked bubbles sit close, so a longer one would run under the next bubble. */
-const TAIL_MAX = 34;
+export const TAIL_MAX = 34;
 const PHONE_FILL = '#eef1f6';
 const DEFAULT_RADIUS = 18;
 

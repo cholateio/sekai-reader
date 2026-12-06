@@ -14,6 +14,16 @@ export function resolveCharacter(name: string): CharacterInfo | null {
   return byName.get(name.trim()) ?? null;
 }
 
+/** The speaker behind an off-panel voice: 「繪名的聲音」 → 繪名, 「未來的歌聲」 → 未來; other names unchanged. Only for
+ *  plate colour and speaker side: cast.ts asks resolveCharacter, so a voice never gets a figure. */
+export const voiceOf = (name: string): string => name.trim().replace(/的(?:聲音|歌聲)$/, '');
+
+/** The main character a plate names: the speaker, the one behind a voice, or the 「…的＋name」 form (「年幼的一歌」). */
+export function plateCharacter(name: string): CharacterInfo | null {
+  const n = voiceOf(name);
+  return resolveCharacter(n) ?? resolveCharacter(/的([^的、]+)$/.exec(n)?.[1] ?? '');
+}
+
 export function inkFor(hex: string): '#1b2130' | '#ffffff' {
   const n = parseInt(hex.slice(1), 16);
   const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
