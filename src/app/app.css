@@ -269,3 +269,19 @@ a.drawer-item { text-decoration: none; color: inherit; }
 @keyframes curtain-r { to { transform: translateX(102%); } }
 /* With reduced motion the animation never runs and the curtain would cover the page forever: never render it. */
 @media (prefers-reduced-motion: reduce) { .curtain, .curtain[data-play] { display: none; } }
+
+/* Narrow phones (iPhone 16 is 393px; owner 2026-12-07: 14px there, the larger sizes only from 400px up).
+   The search box keeps 16px: iOS Safari zooms the page into any input under 16px on focus.
+   Kept last so it wins over the rules it repeats. */
+@media (max-width: 399.98px) {
+  .ev .nm, .fav-hint, .tab, .ep .t, .drawer-item { font-size: 14px; }
+  .drawer-label { font-size: 12px; line-height: calc(14px * 1.5); }
+  .drawer-item small { font-size: 12px; }
+  .ep .no { font-size: 13px; line-height: calc(14px * 1.5); }
+  .chip { font-size: 13px; }
+  .ev .meta, .ev .num, .ev .na-tag, .lib-count { font-size: 12.5px; }
+  .outline { font-size: 14px; }
+  .evunit, .evmeta, .evhead .cast, .evstatus, .eps-group { font-size: 13px; }
+  .back-link, .fav-btn { font-size: 13.5px; }
+}
+}
