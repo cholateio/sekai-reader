@@ -1,3 +1,4 @@
+import type { RecentItem } from '../recent';
 import { StaticChibiArt } from '../../art/StaticChibiArt';
 import { SpineChibiArt } from '../../art/SpineChibiArt';
 import { isLite, onLite } from '../lite';
@@ -27,6 +28,8 @@ export interface ReaderCtx {
   next: { no: number; name?: string; title: string; href: string | null } | null;
   /** Unit easter egg for the comic; null/undefined for mixed events. */
   unit?: UnitFlavor | null;
+  /** The episode being read, as the recent list records it (recent.ts); the drawer's 最近閱讀 works around it. */
+  current?: RecentItem;
 }
 
 export function applyPrefs(): void {
@@ -71,7 +74,7 @@ export function viewReader(ep: Episode, board: Storyboard, ctx: ReaderCtx): HTML
   });
   const list = ctx.main ? '主線的話數列表' : '這期的話數列表';
   const header = siteHeader({
-    title: ctx.title, sub: ctx.sub, progress: true, reading: true,
+    title: ctx.title, sub: ctx.sub, progress: true, reading: ctx.current,
     items: [navLink(ctx.back, list)],
     settings: [bwBtn, sizeCtl],
   });

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { h } from '../src/render/dom';
 import { startApp } from '../src/app/router';
-import { lastRead, pushRecent, recentList, type RecentItem } from '../src/app/recent';
+import { keepsPosition, pushRecent, recentList, type RecentItem } from '../src/app/recent';
 import { favIds, isFav, toggleFav } from '../src/app/favs';
 import { viewFavs, viewLibrary } from '../src/app/views/library';
 import { prefs } from '../src/app/storage';
@@ -17,24 +17,34 @@ const open = () => (document.querySelector('.menu') as HTMLElement).click();
 beforeEach(() => { localStorage.clear(); resetThemeChoice(); resetLiteChoice(); resetTextSizeChoice(); document.body.className = ''; history.replaceState(null, '', '/'); });
 afterEach(() => vi.unstubAllGlobals());
 
-test('pushRecent 只留最後讀的那一話；索引沒有的話不列出', () => {
-  const sids = [...[1, 2, 3].map(n => `event_173_0${n}`), 'event_172_01'];
-  for (const sid of sids) pushRecent({ sid, id: Number(sid.split('_')[1]), no: Number(sid.split('_')[2]), title: 't' });
-  pushRecent({ sid: 'event_173_02', id: 173, no: 2, title: 't2' });
-  expect(prefs.get('recent', [] as RecentItem[]).map(r => r.sid)).toEqual(['event_173_02']);
-  expect(lastRead()!.sid).toBe('event_173_02');
+// Episodes of four different events (ids from the committed index).
+const R = {
+  a1: { sid: 'event_173_01', id: 173, no: 1, title: 't' }, a2: { sid: 'event_173_02', id: 173, no: 2, title: 't' },
+  b1: { sid: 'event_172_01', id: 172, no: 1, title: 't' }, b2: { sid: 'event_172_02', id: 172, no: 2, title: 't' },
+  c1: { sid: 'wl_band_02_01', id: 171, no: 1, title: 't' }, d1: { sid: 'wl_night_02_01', id: 170, no: 1, title: 't' },
+};
+test('最近閱讀：三期、一期一筆，同一期讀下一話時換成新的那一話並移到最上面；索引沒有的話不列出', () => {
+  for (const r of [R.a1, R.a2, R.b1]) pushRecent(r);
+  expect(recentList().map(r => r.sid)).toEqual(['event_172_01', 'event_173_02']);
+  pushRecent(R.c1); pushRecent(R.b2);
+  expect(recentList().map(r => r.sid)).toEqual(['event_172_02', 'wl_band_02_01', 'event_173_02']);
+  pushRecent(R.d1);
+  expect(prefs.get('recent', [] as RecentItem[]).map(r => r.sid)).toEqual(['wl_night_02_01', 'event_172_02', 'wl_band_02_01']);
   pushRecent({ sid: 'event_1_09', id: 1, no: 9, title: 'gone' });
-  expect(recentList()).toEqual([]);
-  expect(lastRead()).toBeUndefined();
+  expect(recentList().map(r => r.sid)).toEqual(['wl_night_02_01', 'event_172_02']);
 });
-test('續讀位置只留給最後讀的那一話：其他話的位置一起刪掉', () => {
+test('續讀位置只留給最近閱讀裡的三話：同一期較早的話與被擠出的期，位置一起刪掉', () => {
   // As in the app: an episode is pushed when opened, then scrolling writes its position.
   const read = (sid: string, id: number, no: number) => { pushRecent({ sid, id, no, title: 't' }); prefs.set(`pos:${sid}`, 0.5); };
   for (let n = 1; n <= 8; n++) read(`event_173_0${n}`, 173, n);
   prefs.set('pos:event_99_01', 0.3); // left over from before the cap
   for (const n of [1, 2, 3]) read(`event_172_0${n}`, 172, n);
-  const kept = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)!).filter(k => k.startsWith('sekai-reader:pos:')).sort();
-  expect(kept).toEqual(['sekai-reader:pos:event_172_03']);
+  read('wl_band_02_01', 171, 1);
+  let kept = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)!).filter(k => k.startsWith('sekai-reader:pos:')).sort();
+  expect(kept).toEqual(['sekai-reader:pos:event_172_03', 'sekai-reader:pos:event_173_08', 'sekai-reader:pos:wl_band_02_01']);
+  read('wl_night_02_01', 170, 1);
+  kept = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)!).filter(k => k.startsWith('sekai-reader:pos:')).sort();
+  expect(kept).toEqual(['sekai-reader:pos:event_172_03', 'sekai-reader:pos:wl_band_02_01', 'sekai-reader:pos:wl_night_02_01']);
   expect(localStorage.getItem('sekai-reader:recent')).not.toBeNull();
 });
 test('recentList 容忍壞掉的儲存值', () => {
@@ -54,7 +64,7 @@ test('側邊欄：最近閱讀一組只有一個連結、用「繪名5箱 第 N 
   open();
   expect(drawer().hidden).toBe(false);
   const a = drawer().querySelector('a[href="#read-173-1"]')!;
-  expect(drawer().querySelector('.drawer-label')!.textContent).toBe('最近閱讀');
+  expect(drawer().querySelector('.drawer-label > span')!.textContent).toBe('最近閱讀');
   expect(drawer().querySelectorAll('a[href^="#read-"]').length).toBe(1);
   expect(drawer().textContent).not.toContain('繼續閱讀');
   expect(a.textContent).toContain(`${eventShort(EVENTS.find(e => e.id === 173)!)} 第 1 話`);
@@ -73,10 +83,10 @@ test('側邊欄：首頁與本頁導覽 → 最近閱讀 → 設定 → 外部�
   expect(drawer().querySelector('a[href="#library"]')!.textContent).toBe('首頁');
   expect(drawer().textContent).not.toContain('活動目錄');
   const seps = kids.map((k, i) => (k.matches('hr.drawer-sep') ? i : -1)).filter(i => i >= 0);
-  const labels = () => [...drawer().querySelectorAll('.drawer-label')].map(l => l.textContent);
+  const labels = () => [...drawer().querySelectorAll('.drawer-label > span:first-child')].map(l => l.textContent);
   expect(labels()).toEqual(['最近閱讀', '設定', '外部連結']);
   // Every title sits right after its rule.
-  expect(seps.map(i => kids[i + 1].textContent)).toEqual(['最近閱讀', '設定', '外部連結']);
+  expect(seps.map(i => kids[i + 1].firstElementChild!.textContent)).toEqual(['最近閱讀', '設定', '外部連結']);
   expect(at('.drawer-head')).toBeLessThan(at('a[href="#library"]'));
   expect(at('a[href="#library"]')).toBeLessThan(at('a[href="#event-173"]'));
   expect(at('a[href="#event-173"]')).toBeLessThan(seps[0]);
@@ -86,8 +96,13 @@ test('側邊欄：首頁與本頁導覽 → 最近閱讀 → 設定 → 外部�
   expect(at('[aria-label="效能模式"]')).toBeLessThan(seps[2]);
   expect(seps[2]).toBeLessThan(at('a[href^="https://"]'));
   expect(at('a[href^="https://"]')).toBe(kids.length - 1);
-  mount(siteHeader({ title: 'x', reading: true }));
-  expect(drawer().querySelector('a[href^="#read-"]')).toBeNull();
+  // The reader lists the others, not the episode on screen; with nothing else read the group is left out.
+  pushRecent(R.b1);
+  mount(siteHeader({ title: 'x', reading: R.b1 }));
+  expect([...drawer().querySelectorAll('a[href^="#read-"]')].map(a => a.getAttribute('href'))).toEqual(['#read-173-1']);
+  localStorage.removeItem('sekai-reader:recent');
+  pushRecent(R.b1);
+  mount(siteHeader({ title: 'x', reading: R.b1 }));
   expect(labels()).toEqual(['設定', '外部連結']);
 });
 test('側邊欄外部連結：榜線工具在每頁都有，開新分頁、不帶來源', () => {
@@ -266,17 +281,17 @@ test('深色模式：儲存被封鎖時開關仍然有效，狀態與畫面一�
   setItem.mockRestore();
 });
 
-test('最近閱讀：舊版留下的多筆清單先照樣讀出最新的有效那一筆，下次開話時只留新的那一話與它的位置', () => {
+test('最近閱讀：舊版留下的清單（同一期好幾筆、夾著已下架的話）每期只取最新的一筆，下次開話時整理好位置', () => {
   const valid = [1, 2, 3, 4, 5, 6].map(n => `event_173_0${n}`);
   const legacy = ['event_1_09', valid[0], 'event_2_09', valid[1], 'event_3_09', valid[2], valid[3], valid[4], valid[5], 'event_4_09']
     .map(sid => ({ sid, id: Number(sid.split('_')[1]), no: Number(sid.split('_')[2]), title: 't' }));
   localStorage.setItem('sekai-reader:recent', JSON.stringify(legacy));
   for (const sid of valid) prefs.set(`pos:${sid}`, 0.5);
-  expect(lastRead()!.sid).toBe(valid[0]);
+  expect(recentList().map(r => r.sid)).toEqual([valid[0]]);
   pushRecent({ sid: 'event_172_01', id: 172, no: 1, title: 'n' });
   prefs.set('pos:event_172_01', 0.3);
-  expect(recentList().map(r => r.sid)).toEqual(['event_172_01']);
-  expect(prefs.keys().filter(k => k.startsWith('pos:'))).toEqual(['pos:event_172_01']);
+  expect(recentList().map(r => r.sid)).toEqual(['event_172_01', valid[0]]);
+  expect(prefs.keys().filter(k => k.startsWith('pos:')).sort()).toEqual(['pos:event_172_01', `pos:${valid[0]}`]);
 });
 
 test('最近閱讀：清單寫入失敗時不刪任何續讀位置（舊清單與新清單一樣長也一樣）', () => {
@@ -506,7 +521,7 @@ test('收藏分頁維持目錄順序：尚未提供的活動不被排到主線�
   expect(rows.map(a => a.classList.contains('na'))).toEqual([true, false, false]);
 });
 
-test('另一個分頁已經讀到別話時，留著沒關的舊閱讀頁捲動不再寫回自己的位置', async () => {
+test('另一個分頁已經讀到同一期的下一話時，留著沒關的舊閱讀頁捲動不再寫回自己的位置', async () => {
   vi.stubGlobal('fetch', vi.fn(async (u: string) => u === '/manifest.json' ? Response.json({ bg: [], sd: [], episodes: ['event_173_01'] })
     : u === '/episodes/event_173_01.json' ? Response.json(syntheticEpisode()) : new Response('', { status: 404 })));
   vi.stubGlobal('scrollTo', () => {});
@@ -515,7 +530,8 @@ test('另一個分頁已經讀到別話時，留著沒關的舊閱讀頁捲動�
   const now = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 5000);
   dispatchEvent(new Event('scroll'));
   expect(localStorage.getItem('sekai-reader:pos:event_173_01')).not.toBeNull();
-  pushRecent({ sid: 'event_172_01', id: 172, no: 1, title: 'other tab' });
+  pushRecent({ sid: 'event_173_02', id: 173, no: 2, title: 'other tab' });
+  expect(keepsPosition('event_173_01')).toBe(false);
   expect(localStorage.getItem('sekai-reader:pos:event_173_01')).toBeNull();
   now.mockReturnValue(Date.now() + 5000);
   dispatchEvent(new Event('scroll'));
@@ -534,4 +550,70 @@ test('收藏不會被其他功能清掉：清理續讀位置不碰它，目錄�
   expect(Object.keys(localStorage).filter(k => k.includes('fav'))).toEqual(['sekai-reader:fav']);
   expect(() => prefs.remove('fav' as `pos:${string}`)).toThrow();
   expect(localStorage.getItem('sekai-reader:fav')).not.toBeNull();
+});
+
+test('閱讀頁的最近閱讀照「開了這一話之後」的清單畫：同一期的舊一話不列，開第四期時被擠掉的那期也不列', async () => {
+  const sids = ['event_173_01', 'event_173_02', 'wl_night_02_01'];
+  vi.stubGlobal('fetch', vi.fn(async (u: string) => u === '/manifest.json' ? Response.json({ bg: [], sd: [], episodes: sids })
+    : sids.some(s => u === `/episodes/${s}.json`) ? Response.json(syntheticEpisode()) : new Response('', { status: 404 })));
+  vi.stubGlobal('scrollTo', () => {});
+  for (const r of [R.c1, R.b1, R.a1]) pushRecent(r); // stored: 173-1, 171, 172
+  const app = document.createElement('div');
+  const links = () => [...app.querySelectorAll('.drawer a[href^="#read-"]')].map(a => a.getAttribute('href'));
+  history.replaceState(null, '', '#read-173-2');
+  await startApp(app);
+  expect(links()).toEqual(['#read-172-1', '#read-171-1']); // not 173-1: this episode replaces it
+  history.pushState(null, '', '#read-170-1');
+  dispatchEvent(new HashChangeEvent('hashchange'));
+  await vi.waitFor(() => expect(app.querySelector('.drawer-head span')!.textContent).toContain('第 170 期'));
+  expect(links()).toEqual(['#read-173-2', '#read-172-1']); // 171 is the one pushed out
+  expect(recentList().map(r => r.sid)).toEqual(['wl_night_02_01', 'event_173_02', 'event_172_01']);
+});
+
+test('最近閱讀的「清空」：在小標題那一行最右邊，按了清掉清單與續讀位置、整組消失；收藏不動；閱讀頁留著正在讀的那一話', () => {
+  for (const r of [R.c1, R.b1, R.a1]) { pushRecent(r); prefs.set(`pos:${r.sid}`, 0.5); }
+  toggleFav(173);
+  mount(siteHeader({ title: 'x' }));
+  const label = drawer().querySelector('.drawer-label')!;
+  const btn = label.querySelector('button.drawer-clear') as HTMLButtonElement;
+  expect([label.firstElementChild!.textContent, btn.textContent, label.lastElementChild]).toEqual(['最近閱讀', '清空', btn]);
+  open();
+  btn.click();
+  expect(drawer().hidden).toBe(false);
+  expect(drawer().querySelector('a[href^="#read-"]')).toBeNull();
+  expect([...drawer().querySelectorAll('.drawer-label > span:first-child')].map(l => l.textContent)).toEqual(['設定', '外部連結']);
+  expect(drawer().querySelectorAll('hr.drawer-sep').length).toBe(2);
+  expect(recentList()).toEqual([]);
+  expect(prefs.keys().filter(k => k.startsWith('pos:'))).toEqual([]);
+  expect(favIds()).toEqual([173]);
+  for (const r of [R.c1, R.b1, R.a1]) { pushRecent(r); prefs.set(`pos:${r.sid}`, 0.5); }
+  mount(siteHeader({ title: 'x', reading: R.a1 }));
+  (drawer().querySelector('button.drawer-clear') as HTMLButtonElement).click();
+  expect(recentList().map(r => r.sid)).toEqual(['event_173_01']);
+  expect(prefs.keys().filter(k => k.startsWith('pos:'))).toEqual(['pos:event_173_01']);
+  expect(keepsPosition('event_173_01')).toBe(true);
+});
+
+test('清空：留著沒關、正在讀的那一話已被其他分頁擠出清單時，清空後它仍是清單裡唯一的一話、繼續記位置', () => {
+  pushRecent(R.c1); pushRecent(R.a1); // the drawer shows 171; 173 is on screen
+  mount(siteHeader({ title: 'x', reading: R.a1 }));
+  for (const r of [R.b1, R.c1, R.d1]) { pushRecent(r); prefs.set(`pos:${r.sid}`, 0.5); } // another tab
+  expect(keepsPosition('event_173_01')).toBe(false);
+  (drawer().querySelector('button.drawer-clear') as HTMLButtonElement).click();
+  expect(recentList().map(r => r.sid)).toEqual(['event_173_01']);
+  expect(keepsPosition('event_173_01')).toBe(true);
+  expect(prefs.keys().filter(k => k.startsWith('pos:'))).toEqual([]);
+});
+
+test('清空：另一個分頁在清空途中寫入同樣長度的新清單時，新清單那一話的位置不被刪', () => {
+  pushRecent(R.c1); pushRecent(R.a1); prefs.set('pos:event_173_01', 0.5);
+  prefs.set('pos:event_172_01', 0.4); // belongs to the list another tab is about to write
+  mount(siteHeader({ title: 'x', reading: R.a1 }));
+  const keys = vi.spyOn(prefs, 'keys').mockImplementation(() => {
+    localStorage.setItem('sekai-reader:recent', JSON.stringify([R.b1]));
+    return ['pos:event_172_01'];
+  });
+  (drawer().querySelector('button.drawer-clear') as HTMLButtonElement).click();
+  keys.mockRestore();
+  expect(prefs.get('pos:event_172_01', 0)).toBe(0.4);
 });

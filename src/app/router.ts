@@ -3,7 +3,7 @@ import { loadStoryboard, resolveStoryboard } from '../storyboard';
 import { epHeading, epName, eventById, eventLabel, eventShort, isMain } from './catalog';
 import { parseQuery } from './filter';
 import { loadEpisode, loadManifest, type Manifest } from './load';
-import { lastRead, pushRecent, type RecentItem } from './recent';
+import { keepsPosition, pushRecent, type RecentItem } from './recent';
 import { prefs } from './storage';
 import { unitFlavor } from './units';
 import { leavePage, listLabel, pageSignal, viewMissing } from './views/common';
@@ -40,9 +40,9 @@ function onScroll(): void {
   if (top) top.hidden = Boolean(posKey) || scrollY < innerHeight * 1.5;
   const now = Date.now();
   if (posKey) {
-    // Only the episode last read keeps a position (recent.ts): a tab left open on an older one must not write its
-    // key back after another tab moved on.
-    if (now >= quietUntil && now - scrollTick > 400 && lastRead()?.sid === posKey) { scrollTick = now; prefs.set(`pos:${posKey}`, p); }
+    // Only the recent episodes keep a position (recent.ts): a tab left open on one that has since dropped out
+    // (another tab read a later episode of its event, or three other events) must not write its key back.
+    if (now >= quietUntil && now - scrollTick > 400 && keepsPosition(posKey)) { scrollTick = now; prefs.set(`pos:${posKey}`, p); }
   } else {
     // One history write per scroll gesture (trailing), well under WebKit's replaceState rate limit.
     clearTimeout(listTimer);
@@ -108,7 +108,7 @@ async function route(r: string, manifest: Manifest, page: AbortSignal): Promise<
       nodes: viewReader(ep, resolveStoryboard(board, ep), {
         title: heading, name: epName(ev, ev.eps[i]), main,
         sub: main ? `主線劇情 · ${ev.name}` : `第 ${id} 期 · ${eventLabel(ev)}`, back: `#event-${id}`, manifest, unit: unitFlavor(ev.unit),
-        prev: link(ev.eps[i - 1]), next: link(ev.eps[i + 1]),
+        prev: link(ev.eps[i - 1]), next: link(ev.eps[i + 1]), current: { sid, id, no, title },
       }),
       restore: prefs.get(`pos:${sid}`, 0),
     };

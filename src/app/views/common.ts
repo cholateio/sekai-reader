@@ -1,6 +1,6 @@
 import { h } from '../../render/dom';
 import { epName, eventById, eventShort, isMain, type EventInfo } from '../catalog';
-import { lastRead } from '../recent';
+import { clearRecent, RECENT_KEEP, recentList, type RecentItem } from '../recent';
 import { liteToggle } from '../lite';
 import { darkToggle } from '../theme';
 
@@ -42,19 +42,33 @@ export function navLink(href: string, label: string, extra?: HTMLElement | strin
   return h('a', { class: 'drawer-item', href }, h('span', {}, label), extra ? h('small', {}, extra) : null) as HTMLAnchorElement;
 }
 
-/** 「最近閱讀」: the one episode last read (owner, 2026-12-06; the list of five was dropped). */
-function resumeLink(): HTMLElement[] {
-  const r = lastRead();
-  if (!r) return [];
-  const ev = eventById.get(r.id);
-  const ep = ev?.eps.find(x => x[0] === r.no);
-  // Readers remember 「繪名5箱」, not event or episode titles; no progress figures (owner, 2026-11-07).
-  return [navLink(`#read-${r.id}-${r.no}`, ev && ep ? `${eventShort(ev)} ${epName(ev, ep)}` : `${ev ? eventShort(ev) : `第 ${r.id} 期`} 第 ${r.no} 話`)];
+/**
+ * 「最近閱讀」: the last three events read, each at its latest episode (recent.ts). In the reader `current` is the
+ * story on screen: the drawer is built before the router records this episode, so it shows the list as it is about
+ * to be (that story takes the first slot and is left out, two others follow), not the list as stored now.
+ */
+function recentLinks(current?: RecentItem): HTMLElement[] {
+  const rows = current == null ? recentList() : recentList().filter(r => r.id !== current.id).slice(0, RECENT_KEEP - 1);
+  return rows.map(r => {
+    const ev = eventById.get(r.id);
+    const ep = ev?.eps.find(x => x[0] === r.no);
+    // Readers remember 「繪名5箱」, not event or episode titles; no progress figures (owner, 2026-11-07).
+    return navLink(`#read-${r.id}-${r.no}`, ev && ep ? `${eventShort(ev)} ${epName(ev, ep)}` : `${ev ? eventShort(ev) : `第 ${r.id} 期`} 第 ${r.no} 話`);
+  });
 }
 
 /** A drawer group: a rule, its title, its rows; nothing at all when it has no rows. */
-const group = (title: string, rows: HTMLElement[]): HTMLElement[] =>
-  (rows.length ? [h('hr', { class: 'drawer-sep' }), h('p', { class: 'drawer-label' }, title), ...rows] : []);
+const group = (title: string, rows: HTMLElement[], action?: HTMLElement): HTMLElement[] =>
+  (rows.length ? [h('hr', { class: 'drawer-sep' }), h('p', { class: 'drawer-label' }, h('span', {}, title), action ?? null), ...rows] : []);
+
+/** 最近閱讀 with its 「清空」 button at the right of the title (owner, 2026-12-07); clearing removes the group. */
+function recentGroup(current?: RecentItem): HTMLElement[] {
+  const rows = recentLinks(current);
+  const clear = h('button', { class: 'drawer-clear', type: 'button' }, '清空');
+  const nodes = group('最近閱讀', rows, clear);
+  clear.addEventListener('click', () => { clearRecent(current); for (const n of nodes) n.remove(); });
+  return nodes;
+}
 
 /** Other fan sites, opened in a new tab without sending this site as the referrer (owner, 2026-12-05). */
 const EXTERNAL: [string, string][] = [['https://sekai-archive.vercel.app/', '榜線工具']];
@@ -74,8 +88,9 @@ export interface HeaderOpts {
   settings?: HTMLElement[];
   /** Adds the reading-progress hairline along the header's bottom edge (reader only). */
   progress?: boolean;
-  /** The reader: no 「最近閱讀」, the episode on screen is the one being read. */
-  reading?: boolean;
+  /** The reader: the episode on screen. Its story is left out of 「最近閱讀」, and 「清空」 keeps it so the page
+   *  still saves its position. */
+  reading?: RecentItem;
 }
 
 /**
@@ -91,7 +106,7 @@ export function siteHeader(o: HeaderOpts = {}): HTMLElement[] {
     h('a', { class: 'drawer-item', 'data-go': 'library', href: '#library' }, '首頁'),
     o.items ?? [],
     // Each later group opens with a rule and its title (owner, 2026-12-06: 「最近閱讀」「設定」「外部連結」 stay).
-    o.reading ? [] : group('最近閱讀', resumeLink()),
+    recentGroup(o.reading),
     group('設定', [...(o.settings ?? []), darkToggle(), liteToggle()]),
     group('外部連結', externalSection()));
   const setOpen = (open: boolean) => {
