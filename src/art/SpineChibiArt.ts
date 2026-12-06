@@ -12,8 +12,9 @@ import { episodeKinds, type Kind } from './chibiPose';
 export interface ChibiTarget { host: HTMLElement; img: HTMLImageElement; req: ArtRequest & { chibi: string }; size: ArtSize }
 /** On a figure's host while its static image waits for the animation. */
 export const WAIT = 'wait';
-/** attach ignores a target whose chibi set is not available; dispose frees the WebGL context (idempotent). */
-export interface ChibiPlayer { attach(t: ChibiTarget): void; dispose(): void }
+/** attach ignores a target whose chibi set is not available; dispose frees the WebGL context (idempotent);
+ *  release puts every animated figure back to its static image first, then disposes. */
+export interface ChibiPlayer { attach(t: ChibiTarget): void; dispose(): void; release(): void }
 export interface ChibiSource {
   /** URL prefix the chibi files are served under (`/chibi`). */
   base: string;
@@ -30,12 +31,15 @@ const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(pre
 export class SpineChibiArt implements CharacterArt {
   private readonly kinds: Map<string, Kind>;
   private readonly pending: ChibiTarget[] = [];
+  /** Every figure that could animate, so 效能模式 can be switched off again on the same page. */
+  private readonly targets: ChibiTarget[] = [];
   private player: ChibiPlayer | null = null;
   private loading = false;
   private failed = false;
 
   /** signal: the page's lifetime; on abort the player is disposed, since iOS caps live WebGL contexts per page. */
-  constructor(private readonly fallback: CharacterArt, lines: Line[], private readonly load: PlayerLoader, private readonly signal?: AbortSignal) {
+  /** still: 效能模式, figures stay static images and nothing of the player is loaded until setStill(false). */
+  constructor(private readonly fallback: CharacterArt, lines: Line[], private readonly load: PlayerLoader, private readonly signal?: AbortSignal, private still = false) {
     this.kinds = episodeKinds(lines);
     signal?.addEventListener('abort', () => { this.player?.dispose(); this.player = null; this.failed = true; this.pending.length = 0; }, { once: true });
   }
@@ -47,11 +51,31 @@ export class SpineChibiArt implements CharacterArt {
     const id = resolveCharacter(req.name)?.id;
     const chibi = req.chibi ?? (id ? `v2_sd_${String(id).padStart(2, '0')}` : undefined);
     if (this.failed || this.signal?.aborted || !img || !chibi || reducedMotion()) return host;
-    host.classList.add(WAIT);
     const t: ChibiTarget = { host, img, req: { ...req, chibi }, size };
+    this.targets.push(t);
+    if (this.still) return host;
+    host.classList.add(WAIT);
     if (this.player) this.player.attach(t);
     else { this.pending.push(t); this.start(); }
     return host;
+  }
+
+  /** Turns 效能模式 on (static images, player freed) or off (figures still on the page animate again). */
+  setStill(still: boolean): void {
+    if (still === this.still || this.failed || this.signal?.aborted) return;
+    this.still = still;
+    if (still) {
+      this.player?.release();
+      this.player = null;
+      for (const t of this.pending.splice(0)) t.host.classList.remove(WAIT);
+      return;
+    }
+    for (const t of this.targets) {
+      if (!t.host.isConnected) continue;
+      t.host.classList.add(WAIT);
+      this.pending.push(t);
+    }
+    if (this.pending.length) this.start();
   }
 
   private start() {
@@ -61,11 +85,13 @@ export class SpineChibiArt implements CharacterArt {
     const go = () => {
       if (this.signal?.aborted) return;
       this.load(this.kinds, this.signal).then(p => {
-        // The page was left while the player loaded: free it at once.
-        if (this.signal?.aborted) { p.dispose(); return; }
+        this.loading = false;
+        // Left, or switched to 效能模式, while the player loaded: free it at once.
+        if (this.signal?.aborted || this.still) { p.dispose(); return; }
         this.player = p;
         for (const t of this.pending.splice(0)) p.attach(t);
       }, err => {
+        this.loading = false;
         this.failed = true;
         for (const t of this.pending.splice(0)) t.host.classList.remove(WAIT);
         if (!this.signal?.aborted) console.warn('chibi player unavailable, keeping static images', err);

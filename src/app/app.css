@@ -184,6 +184,7 @@ a.ev { color: inherit; text-decoration: none; }
 a.drawer-item { text-decoration: none; color: inherit; }
 .drawer-item small { font-family: var(--font-mono); font-size: 11.5px; color: var(--muted); flex: none; }
 .drawer-item.na { color: var(--muted); }
+.drawer-item .hint { margin-left: 8px; }
 .drawer-label { margin: 10px 4px 0; font-family: var(--font-mono); font-size: 11.5px; color: var(--muted); }
 .drawer-sep { border: 0; border-top: 1px solid var(--line); margin: 8px 0; width: 100%; }
 .drawer-item .switch { width: 34px; height: 20px; border-radius: 999px; background: var(--line); position: relative; flex: none; transition: background .15s; }

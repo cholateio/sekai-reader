@@ -101,7 +101,7 @@ const req = (o: Partial<ArtRequest> = {}): ArtRequest => ({ name: '一歌', face
 
 test('SpineChibiArt：先回靜態圖；播放器載好後才接手，之後的直接接', async () => {
   const attached: ChibiTarget[] = [];
-  const player: ChibiPlayer = { attach: t => attached.push(t), dispose: () => {} };
+  const player: ChibiPlayer = { attach: t => attached.push(t), dispose: () => {}, release: () => {} };
   let loads = 0;
   const art = new SpineChibiArt(still, [], async () => { loads++; return player; });
   const el = art.render(req(), 'sm');
@@ -117,7 +117,7 @@ test('SpineChibiArt：先回靜態圖；播放器載好後才接手，之後的�
 
 test('SpineChibiArt：等動畫時藏起靜態圖；配角、減少動態效果、載入失敗都顯示靜態圖', async () => {
   const attached: ChibiTarget[] = [];
-  const ok = new SpineChibiArt(still, [], async () => ({ attach: t => attached.push(t), dispose: () => {} }));
+  const ok = new SpineChibiArt(still, [], async () => ({ attach: t => attached.push(t), dispose: () => {}, release: () => {} }));
   const waiting = ok.render(req(), 'sm');
   expect(waiting.classList.contains('wait')).toBe(true);        // hidden until the player swaps in the animation
   ok.render(req({ chibi: undefined }), 'sm');                    // costume unknown: the player picks one of hers
@@ -128,7 +128,7 @@ test('SpineChibiArt：等動畫時藏起靜態圖；配角、減少動態效果�
 
   vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('reduce') }));
   let loads = 0;
-  new SpineChibiArt(still, [], async () => { loads++; return { attach: () => {}, dispose: () => {} }; }).render(req(), 'sm');
+  new SpineChibiArt(still, [], async () => { loads++; return { attach: () => {}, dispose: () => {}, release: () => {} }; }).render(req(), 'sm');
   await flush();
   expect(loads).toBe(0);
   vi.unstubAllGlobals();
@@ -151,7 +151,7 @@ test('離開頁面時釋放播放器；載入途中離開的，載好就立刻�
   const still = new StaticChibiArt('/sd', [1, 2]);
   let disposed = 0;
   const attached: ChibiTarget[] = [];
-  const make = async () => ({ attach: (t: ChibiTarget) => { attached.push(t); }, dispose: () => { disposed++; } });
+  const make = async () => ({ attach: (t: ChibiTarget) => { attached.push(t); }, dispose: () => { disposed++; }, release: () => {} });
   const ctrl = new AbortController();
   const art = new SpineChibiArt(still, [], make, ctrl.signal);
   art.render(req(), 'sm'); await flush();
@@ -193,4 +193,43 @@ test('發布小人：骨架在、兩個檔都在的套組才複製並列進 mani
   expect(fs.existsSync(path.join(pub, 'chibi', 'not_a_chibi'))).toBe(false);
   expect(fs.existsSync(path.join(dir, '.chibi-tmp'))).toBe(false);
   expect(publishChibis(raw, pub, cat)).toEqual({ copied: 0, changed: false, sets: 2 });
+});
+
+test('效能模式：一開始就開著時不載入播放器、圖不藏；關掉後頁面上的人物才開始動，再開又換回靜態圖', async () => {
+  const attached: ChibiTarget[] = [];
+  let loads = 0, released = 0, disposed = 0;
+  const make = async (): Promise<ChibiPlayer> => { loads++; return { attach: t => { attached.push(t); }, dispose: () => { disposed++; }, release: () => { released++; } }; };
+  const art = new SpineChibiArt(still, [], make, undefined, true);
+  const a = art.render(req(), 'sm'), gone = art.render(req(), 'sm');
+  document.body.append(a);                                       // `gone` never reached the page
+  await flush();
+  expect(loads).toBe(0);
+  expect(a.classList.contains('wait')).toBe(false);
+
+  art.setStill(false);
+  expect(a.classList.contains('wait')).toBe(true);
+  expect(gone.classList.contains('wait')).toBe(false);
+  await flush();
+  expect(loads).toBe(1);
+  expect(attached.map(t => t.host)).toEqual([a]);
+
+  art.setStill(true);
+  expect(released).toBe(1);                                      // the player swaps its canvases back itself
+  const b = art.render(req(), 'sm');
+  expect(b.classList.contains('wait')).toBe(false);
+  await flush();
+  expect(loads).toBe(1);
+
+  // Switched on while the player is still loading: the waiting images show, the late player is freed unused.
+  let resolve!: (p: ChibiPlayer) => void;
+  const slow = new SpineChibiArt(still, [], () => new Promise<ChibiPlayer>(r => { resolve = r; }));
+  const c = slow.render(req(), 'sm');
+  await flush();
+  slow.setStill(true);
+  expect(c.classList.contains('wait')).toBe(false);
+  const before = disposed, n = attached.length;
+  resolve(await make()); await flush();
+  expect(disposed).toBe(before + 1);
+  expect(attached.length).toBe(n);
+  a.remove();
 });

@@ -246,3 +246,12 @@ test('不是 Chromium（沒有 navigator.userAgentData）：維持 2D 複製，�
   expect(t.host.querySelector('canvas.sd')).not.toBeNull();
   player.dispose();
 });
+
+test('release：動畫中的人物換回靜態圖並釋放 WebGL（效能模式）', async () => {
+  const { player, t } = await shown();
+  expect(t.host.querySelector('canvas.sd')).not.toBeNull();
+  player.release();
+  expect(t.host.querySelector('img.sd')).toBe(t.img);
+  expect(t.host.querySelector('canvas')).toBeNull();
+  expect(h.freed).toEqual(['assets', 'renderer', 'context']);
+});

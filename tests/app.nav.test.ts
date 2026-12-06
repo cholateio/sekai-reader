@@ -4,12 +4,13 @@ import { pushRecent, recentList, type RecentItem } from '../src/app/recent';
 import { prefs } from '../src/app/storage';
 import { navLink, siteHeader, viewMissing } from '../src/app/views/common';
 import { applyTheme, resetThemeChoice } from '../src/app/theme';
+import { isLite, onLite, resetLiteChoice } from '../src/app/lite';
 
 const mount = (nodes: HTMLElement[]) => { document.body.replaceChildren(...nodes); return document.body; };
 const drawer = () => document.querySelector('.drawer') as HTMLElement;
 const open = () => (document.querySelector('.menu') as HTMLElement).click();
 
-beforeEach(() => { localStorage.clear(); resetThemeChoice(); document.body.className = ''; history.replaceState(null, '', '/'); });
+beforeEach(() => { localStorage.clear(); resetThemeChoice(); resetLiteChoice(); document.body.className = ''; history.replaceState(null, '', '/'); });
 afterEach(() => vi.unstubAllGlobals());
 
 test('pushRecent 去重置頂最多 5；recentList 全部列出並跳過索引沒有的話', () => {
@@ -167,7 +168,7 @@ test('深色模式：每頁側邊欄都有開關（閱讀頁在黑白下面）�
   const ep = syntheticEpisode();
   mount(viewReader(ep, syntheticBoard(), { title: 't', sub: 's', back: '#event-1', manifest: { bg: [], sd: [], episodes: [ep.sid] }, next: null }));
   const labels = [...drawer().querySelectorAll('button.toggle')].map(b => b.getAttribute('aria-label'));
-  expect(labels).toEqual(['黑白', '深色模式']);
+  expect(labels).toEqual(['黑白', '深色模式', '效能模式']);
 });
 
 test('深色模式：沒設定時跟系統，設定過就以設定為準', () => {
@@ -367,4 +368,22 @@ test('分頁標題跟著頁面：目錄只有站名，活動與話數帶「繪�
   expect(document.title).toBe(`${eventShort(e)} 第 2 話 ${e.eps[1][1]}｜SEKAI 劇情閱讀器`);
   await go('#nope');
   expect(document.title).toBe('找不到這個頁面｜SEKAI 劇情閱讀器');
+});
+
+test('效能模式：每頁側邊欄都有開關（深色模式下面），切換寫入偏好並通知頁面；離開頁面後不再通知', () => {
+  mount(siteHeader({ title: 'x' }));
+  const lite = () => drawer().querySelector('button[aria-label="效能模式"]') as HTMLButtonElement;
+  expect(lite().getAttribute('aria-pressed')).toBe('false');
+  expect(lite().previousElementSibling!.getAttribute('aria-label')).toBe('深色模式');
+  const seen: boolean[] = [];
+  const ctrl = new AbortController();
+  onLite(v => seen.push(v), ctrl.signal);
+  lite().click();
+  expect(prefs.get('lite', false)).toBe(true);
+  expect(isLite()).toBe(true);
+  expect(lite().getAttribute('aria-pressed')).toBe('true');
+  ctrl.abort();
+  lite().click();
+  expect(isLite()).toBe(false);
+  expect(seen).toEqual([true]);
 });

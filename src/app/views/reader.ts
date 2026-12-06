@@ -1,5 +1,6 @@
 import { StaticChibiArt } from '../../art/StaticChibiArt';
 import { SpineChibiArt } from '../../art/SpineChibiArt';
+import { isLite, onLite } from '../lite';
 import { renderComic } from '../../render/comic';
 import type { UnitFlavor } from '../../render/comic/flavor';
 import { h } from '../../render/dom';
@@ -42,9 +43,12 @@ export function viewReader(ep: Episode, board: Storyboard, ctx: ReaderCtx): HTML
   const still = new StaticChibiArt('/sd', ctx.manifest.sd.length ? ctx.manifest.sd : undefined);
   // Spine chibis (spec 2026-11-18) only where the manifest lists deployed sets; spine-webgl loads after first paint.
   const m = ctx.manifest;
-  const art = m.chibis?.length
-    ? new SpineChibiArt(still, ep.lines, (kinds, signal) => import('../../art/spine/load').then(l => l.loadPlayer(m, kinds, signal)), pageSignal())
-    : still;
+  const spine = m.chibis?.length
+    ? new SpineChibiArt(still, ep.lines, (kinds, signal) => import('../../art/spine/load').then(l => l.loadPlayer(m, kinds, signal)), pageSignal(), isLite())
+    : null;
+  // 效能模式 flips in place: the page keeps its scroll position and the drawer stays open.
+  if (spine) onLite(on => spine.setStill(on), pageSignal());
+  const art = spine ?? still;
   const body = renderComic(ep, board, art,
     { bgUrl: id => (bg.has(id) ? `/bg/${id}.webp` : null), unit: ctx.unit ?? null, signal: pageSignal() });
 

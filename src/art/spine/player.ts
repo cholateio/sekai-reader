@@ -120,14 +120,16 @@ export async function createPlayer(src: ChibiSource, kinds: Map<string, Kind>, f
   };
   // A lost context ends the player for this page: every figure goes back to its static image. Registered before
   // the first await so a loss during the skeleton download is not missed.
-  glc.addEventListener('webglcontextlost', () => {
+  /** Every figure back to its static image, then the player ends (a lost context, 效能模式 switched on). */
+  const release = () => {
     lost = true;
     for (const f of figures.splice(0)) {
       if (f.canvas.parentNode) f.canvas.replaceWith(f.t.img);
       reveal(f.t);
     }
     dispose();
-  });
+  };
+  glc.addEventListener('webglcontextlost', release);
   signal?.addEventListener('abort', dispose, { once: true });
 
   let renderer: SceneRenderer, assets: AssetManager;
@@ -257,6 +259,7 @@ export async function createPlayer(src: ChibiSource, kinds: Map<string, Kind>, f
 
   return {
     dispose,
+    release,
     attach(t) {
       const chibi = pick(t.req.chibi);
       if (lost || !chibi) { reveal(t); return; }

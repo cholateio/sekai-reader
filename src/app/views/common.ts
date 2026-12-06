@@ -1,6 +1,7 @@
 import { h } from '../../render/dom';
 import { epName, eventById, eventShort, isMain, type EventInfo } from '../catalog';
 import { recentList } from '../recent';
+import { liteToggle } from '../lite';
 import { darkToggle } from '../theme';
 
 export const go = (hash: string) => { location.hash = hash; };
@@ -86,7 +87,7 @@ export function siteHeader(o: HeaderOpts = {}): HTMLElement[] {
     o.items ?? [],
     recentSection(),
     externalSection(),
-    [h('hr', { class: 'drawer-sep' }), ...(o.settings ?? []), darkToggle()]);
+    [h('hr', { class: 'drawer-sep' }), ...(o.settings ?? []), darkToggle(), liteToggle()]);
   const setOpen = (open: boolean) => {
     drawer.hidden = scrim.hidden = !open;
     menu.setAttribute('aria-expanded', String(open));
