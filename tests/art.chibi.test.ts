@@ -166,8 +166,9 @@ test('離開頁面時釋放播放器；載入途中離開的，載好就立刻�
   let given: AbortSignal | undefined;
   const late = new SpineChibiArt(still, [], (_k, sig) => { given = sig; return new Promise<ChibiPlayer>(r => { resolve = r; }); }, slow.signal);
   late.render(req(), 'sm'); await flush();
-  expect(given).toBe(slow.signal);   // createPlayer frees its context on abort even before it resolves
+  expect(given!.aborted).toBe(false);
   slow.abort();
+  expect(given!.aborted).toBe(true);   // createPlayer frees its context on abort even before it resolves
   resolve(await make()); await flush();
   expect(disposed).toBe(2);
   expect(attached.length).toBe(1);
@@ -232,4 +233,43 @@ test('效能模式：一開始就開著時不載入播放器、圖不藏；關�
   expect(disposed).toBe(before + 1);
   expect(attached.length).toBe(n);
   a.remove();
+});
+
+test('效能模式：排定還沒開始的載入不會開始；載入中的被取消且不算失敗；等服裝下載的人物立刻顯示靜態圖', async () => {
+  // Switched on before the after-paint callback runs: the loader is never called.
+  let loads = 0;
+  const early = new SpineChibiArt(still, [], async () => { loads++; return { attach: () => {}, dispose: () => {}, release: () => {} }; });
+  const e = early.render(req(), 'sm');
+  early.setStill(true);
+  await flush();
+  expect(loads).toBe(0);
+  expect(e.classList.contains('wait')).toBe(false);
+
+  // Switched on while the player loads: its signal aborts, the rejection is not a failure, and switching off loads again.
+  const signals: AbortSignal[] = [];
+  let reject!: (e: Error) => void;
+  const attached: ChibiTarget[] = [];
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  const mid = new SpineChibiArt(still, [], (_k, sig) => {
+    signals.push(sig!);
+    return signals.length === 1 ? new Promise<ChibiPlayer>((_r, j) => { reject = j; })
+      : Promise.resolve({ attach: (t: ChibiTarget) => { attached.push(t); }, dispose: () => {}, release: () => {} });
+  });
+  const m = mid.render(req(), 'sm');
+  document.body.append(m);
+  await flush();
+  mid.setStill(true);
+  expect(signals[0].aborted).toBe(true);
+  reject(new Error('page left before the chibi player started')); await flush();
+  expect(warn).not.toHaveBeenCalled();
+  mid.setStill(false);
+  await flush();
+  expect(signals.length).toBe(2);
+  expect(attached.map(t => t.host)).toEqual([m]);
+
+  // Attached but still waiting for its costume inside the player: the image shows as soon as the switch flips.
+  mid.setStill(true);
+  expect(m.classList.contains('wait')).toBe(false);
+  warn.mockRestore();
+  m.remove();
 });

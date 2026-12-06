@@ -120,8 +120,11 @@ export async function createPlayer(src: ChibiSource, kinds: Map<string, Kind>, f
   };
   // A lost context ends the player for this page: every figure goes back to its static image. Registered before
   // the first await so a loss during the skeleton download is not missed.
+  // After release() the caller owns the figures' images again (it may already be handing them to a new player):
+  // a costume that finishes loading late must not touch them.
+  let released = false;
   /** Every figure back to its static image, then the player ends (a lost context, 效能模式 switched on). */
-  const release = () => {
+  const restore = () => {
     lost = true;
     for (const f of figures.splice(0)) {
       if (f.canvas.parentNode) f.canvas.replaceWith(f.t.img);
@@ -129,7 +132,8 @@ export async function createPlayer(src: ChibiSource, kinds: Map<string, Kind>, f
     }
     dispose();
   };
-  glc.addEventListener('webglcontextlost', release);
+  glc.addEventListener('webglcontextlost', restore);
+  const release = () => { released = true; restore(); };
   signal?.addEventListener('abort', dispose, { once: true });
 
   let renderer: SceneRenderer, assets: AssetManager;
@@ -264,6 +268,7 @@ export async function createPlayer(src: ChibiSource, kinds: Map<string, Kind>, f
       const chibi = pick(t.req.chibi);
       if (lost || !chibi) { reveal(t); return; }
       setOf(chibi).then(set => {
+        if (released) return;
         if (lost || !t.host.isConnected) { reveal(t); return; }
         const w = Math.round(WIDTH[t.size] * dpr), h = Math.round(WIDTH[t.size] * ASPECT * dpr);
         const canvas = document.createElement('canvas');
@@ -290,6 +295,7 @@ export async function createPlayer(src: ChibiSource, kinds: Map<string, Kind>, f
         figures.push(f);
         observer.observe(t.host);
       }, err => {
+        if (released) return;
         reveal(t);
         if (!lost) console.warn(`chibi ${chibi} failed to load; keeping the static image`, err);
       });

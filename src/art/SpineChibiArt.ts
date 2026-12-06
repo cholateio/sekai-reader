@@ -23,7 +23,8 @@ export interface ChibiSource {
   /** Chibis the game never mirrors (catalogue `noflip`). */
   noflip: ReadonlySet<string>;
 }
-/** Loads the chibi source (the manifest's deployed sets) and the player module. */
+/** Loads the chibi source (the manifest's deployed sets) and the player module. signal aborts when the page is
+ *  left or 效能模式 is switched on: the player being created must free its WebGL context then. */
 export type PlayerLoader = (kinds: Map<string, Kind>, signal?: AbortSignal) => Promise<ChibiPlayer>;
 
 const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -34,14 +35,15 @@ export class SpineChibiArt implements CharacterArt {
   /** Every figure that could animate, so 效能模式 can be switched off again on the same page. */
   private readonly targets: ChibiTarget[] = [];
   private player: ChibiPlayer | null = null;
-  private loading = false;
+  /** The load in flight (scheduled or running); aborting it frees the player it was creating. */
+  private loading: AbortController | null = null;
   private failed = false;
 
   /** signal: the page's lifetime; on abort the player is disposed, since iOS caps live WebGL contexts per page. */
   /** still: 效能模式, figures stay static images and nothing of the player is loaded until setStill(false). */
   constructor(private readonly fallback: CharacterArt, lines: Line[], private readonly load: PlayerLoader, private readonly signal?: AbortSignal, private still = false) {
     this.kinds = episodeKinds(lines);
-    signal?.addEventListener('abort', () => { this.player?.dispose(); this.player = null; this.failed = true; this.pending.length = 0; }, { once: true });
+    signal?.addEventListener('abort', () => { this.cancelLoad(); this.player?.dispose(); this.player = null; this.failed = true; this.pending.length = 0; }, { once: true });
   }
 
   render(req: ArtRequest, size: ArtSize): HTMLElement {
@@ -65,9 +67,13 @@ export class SpineChibiArt implements CharacterArt {
     if (still === this.still || this.failed || this.signal?.aborted) return;
     this.still = still;
     if (still) {
+      // Nothing may keep loading or stay hidden: a scheduled or running load is cancelled, and every figure shows
+      // its image now, including those the player holds while their costume downloads.
+      this.cancelLoad();
       this.player?.release();
       this.player = null;
-      for (const t of this.pending.splice(0)) t.host.classList.remove(WAIT);
+      this.pending.length = 0;
+      for (const t of this.targets) t.host.classList.remove(WAIT);
       return;
     }
     for (const t of this.targets) {
@@ -78,23 +84,31 @@ export class SpineChibiArt implements CharacterArt {
     if (this.pending.length) this.start();
   }
 
+  private cancelLoad() {
+    this.loading?.abort();
+    this.loading = null;
+  }
+
   private start() {
     if (this.loading) return;
-    this.loading = true;
+    const mine = this.loading = new AbortController();
+    // Whether this load is still the wanted one (not left, not cancelled by 效能模式, not replaced by a later one).
+    const current = () => this.loading === mine && !mine.signal.aborted;
     // After the first paint: the reader shows the static page at once and the player loads behind it.
     const go = () => {
-      if (this.signal?.aborted) return;
-      this.load(this.kinds, this.signal).then(p => {
-        this.loading = false;
-        // Left, or switched to 效能模式, while the player loaded: free it at once.
-        if (this.signal?.aborted || this.still) { p.dispose(); return; }
+      if (!current()) return;
+      this.load(this.kinds, mine.signal).then(p => {
+        if (!current()) { p.dispose(); return; }
+        this.loading = null;
         this.player = p;
         for (const t of this.pending.splice(0)) p.attach(t);
       }, err => {
-        this.loading = false;
+        // A cancelled load rejects too (createPlayer throws on abort): that is not a failure of the player.
+        if (!current()) return;
+        this.loading = null;
         this.failed = true;
         for (const t of this.pending.splice(0)) t.host.classList.remove(WAIT);
-        if (!this.signal?.aborted) console.warn('chibi player unavailable, keeping static images', err);
+        console.warn('chibi player unavailable, keeping static images', err);
       });
     };
     if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => setTimeout(go, 0));

@@ -255,3 +255,17 @@ test('release：動畫中的人物換回靜態圖並釋放 WebGL（效能模式�
   expect(t.host.querySelector('canvas')).toBeNull();
   expect(h.freed).toEqual(['assets', 'renderer', 'context']);
 });
+
+test('release 之後才載完的服裝不再動那個人物（它可能已交給新的播放器）', async () => {
+  const p = createPlayer(SRC, new Map());
+  await Promise.resolve();
+  h.binary[0].ok();
+  const player = await p;
+  const t = target();
+  t.host.classList.add('wait');
+  player.attach(t);             // the atlas resolves in a microtask: release lands before it
+  player.release();
+  await tick();
+  expect(t.host.classList.contains('wait')).toBe(true);
+  expect(t.host.querySelector('canvas')).toBeNull();
+});
