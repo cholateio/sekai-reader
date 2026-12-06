@@ -522,3 +522,16 @@ test('另一個分頁已經讀到別話時，留著沒關的舊閱讀頁捲動�
   expect(localStorage.getItem('sekai-reader:pos:event_173_01')).toBeNull();
   now.mockRestore();
 });
+
+test('收藏不會被其他功能清掉：清理續讀位置不碰它，目錄暫時沒有的活動也留在儲存裡，移除只限續讀位置', () => {
+  localStorage.setItem('sekai-reader:fav', JSON.stringify([999999, 173]));
+  for (let n = 1; n <= 3; n++) { pushRecent({ sid: `event_173_0${n}`, id: 173, no: n, title: 't' }); prefs.set(`pos:event_173_0${n}`, 0.5); }
+  expect(JSON.parse(localStorage.getItem('sekai-reader:fav')!)).toEqual([999999, 173]);
+  expect(favIds()).toEqual([173]); // hidden, not dropped
+  toggleFav(172);
+  expect(JSON.parse(localStorage.getItem('sekai-reader:fav')!)).toEqual([172, 999999, 173]);
+  // The storage contract the next releases read: key and plain array of ids.
+  expect(Object.keys(localStorage).filter(k => k.includes('fav'))).toEqual(['sekai-reader:fav']);
+  expect(() => prefs.remove('fav' as `pos:${string}`)).toThrow();
+  expect(localStorage.getItem('sekai-reader:fav')).not.toBeNull();
+});

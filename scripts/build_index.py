@@ -291,7 +291,8 @@ def main(argv=None):
                           "unit": c["unit"], "color": u["colorCode"] if u else "#888888"})
 
     if any(r["id"] >= MAIN_ID_BASE for r in rows):
-        raise SystemExit("event ids reached %d, the main-story id range; move MAIN_ID_BASE" % MAIN_ID_BASE)
+        raise SystemExit("event ids reached %d, the main-story id range; moving MAIN_ID_BASE also changes the ids readers'"
+                         " favourites store (sekai-reader:fav), which must then be migrated" % MAIN_ID_BASE)
     mains = build_mains(get("unitStories"), chars, get("unitStoryEpisodeGroups"))
     old_mains = None
     if os.path.exists(out):

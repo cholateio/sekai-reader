@@ -62,7 +62,7 @@ a { color: var(--ink); }
 .site-header .progress { position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; }
 .lib-sub { margin: 10px 0 0; font-family: var(--font-mono); font-size: 12px; }
 /* 活動｜主線 (spec 2026-12-06): two plain links, the current one underlined. */
-.tabs { display: flex; gap: 22px; margin-top: 8px; border-bottom: 1px solid var(--line); }
+.tabs { display: flex; gap: 30px; margin-top: 8px; border-bottom: 1px solid var(--line); }
 .tab { display: inline-flex; align-items: center; min-height: 44px; margin-bottom: -1px; border-bottom: 2px solid transparent; color: var(--muted); text-decoration: none; font-size: 15px; }
 .tab[aria-current="page"] { color: var(--ink); border-bottom-color: var(--ink); }
 .iconbtn {

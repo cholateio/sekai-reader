@@ -1,6 +1,8 @@
 const STORE = 'sekai-reader:';
 
 // Only reader preferences live in localStorage; episode content never does (spec: no localStorage scripts).
+// `fav` is the reader's own collection, not a setting (AGENTS.md Constraints): its key and format never change, and
+// nothing here can delete it; only `pos:*` keys are ever removed (recent.ts).
 type PrefKey = 'bw' | 'dark' | 'lite' | 'textsize' | 'recent' | 'fav' | `pos:${string}`;
 const ALLOWED = /^(bw|dark|lite|textsize|recent|fav|pos:[a-z0-9_]+)$/;
 
@@ -11,7 +13,8 @@ export const prefs = {
       return v == null ? d : (JSON.parse(v) as T);
     } catch { return d; }
   },
-  remove(k: PrefKey): void {
+  remove(k: `pos:${string}`): void {
+    if (!k.startsWith('pos:')) throw new Error(`only reading positions are removed, not ${k}`);
     try { localStorage.removeItem(STORE + k); } catch { /* storage unavailable */ }
   },
   /** Stored pref keys (without the site prefix). */
