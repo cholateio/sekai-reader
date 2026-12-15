@@ -8983,7 +8983,7 @@
   "msgbatch_017F13eAqsFJ3VhYVT4o5FXZ": "2026-12-05",
   "msgbatch_01FjGbcCSx5Uq4hEV41gubbx": "2026-12-10"
  },
- "pendingDeploy": false,
+ "pendingDeploy": true,
  "promptVersion": "v4-caps",
  "deployedSite": "5c4a5851bc0500b598f948d071b0f8c524bf8966ee751c28a12f3f58e7b034f8",
  "chibiSkel": "done",
