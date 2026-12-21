@@ -7991,7 +7991,7 @@
   "189": {
    "kind": "new",
    "assets": "pending",
-   "failures": 1,
+   "failures": 2,
    "eps": {
     "event_189_01": {
      "s": "manual",
