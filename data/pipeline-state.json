@@ -7991,7 +7991,7 @@
   "189": {
    "kind": "new",
    "assets": "pending",
-   "failures": 0,
+   "failures": 1,
    "eps": {
     "event_189_01": {
      "s": "manual",
@@ -8022,6 +8022,47 @@
      "tries": 0
     },
     "event_189_08": {
+     "s": "manual",
+     "tries": 0
+    }
+   },
+   "banner": "done",
+   "lastError": "HTTPError: HTTP Error 403: Forbidden"
+  },
+  "190": {
+   "kind": "new",
+   "assets": "pending",
+   "failures": 0,
+   "eps": {
+    "event_190_01": {
+     "s": "manual",
+     "tries": 0
+    },
+    "event_190_02": {
+     "s": "manual",
+     "tries": 0
+    },
+    "event_190_03": {
+     "s": "manual",
+     "tries": 0
+    },
+    "event_190_04": {
+     "s": "manual",
+     "tries": 0
+    },
+    "event_190_05": {
+     "s": "manual",
+     "tries": 0
+    },
+    "event_190_06": {
+     "s": "manual",
+     "tries": 0
+    },
+    "event_190_07": {
+     "s": "manual",
+     "tries": 0
+    },
+    "event_190_08": {
      "s": "manual",
      "tries": 0
     }
@@ -8983,7 +9024,7 @@
   "msgbatch_017F13eAqsFJ3VhYVT4o5FXZ": "2026-12-05",
   "msgbatch_01FjGbcCSx5Uq4hEV41gubbx": "2026-12-10"
  },
- "pendingDeploy": false,
+ "pendingDeploy": true,
  "promptVersion": "v4-caps",
  "deployedSite": "64fa1baf6a4f816b8e29d8678ad4ac844d584112f2e5ee4c6313b2f52a8b8a2f",
  "chibiSkel": "done",
