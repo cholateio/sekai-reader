@@ -5,8 +5,9 @@ Usage: python3 scripts/fetch_episode.py --event <id> | --banners <ids> | --chibi
        [--index data/tc-event-index.json] [--out assets/raw]
 
 Mirrors (spec 2026-12-05, owner-approved): TC scripts and banners come from storage.pjsk.moe first and from
-storage.sekai.best only when that fails (404, error, Japanese or invalid); backgrounds, character images and chibis
-come from storage.sekai.best only. Every request, fallback included, counts toward the budget and keeps the gap.
+storage.sekai.best only when that fails (404, error, Japanese or invalid); backgrounds and character images come
+from storage.pjsk.moe only (owner, 2026-12-23: sekai.best's Cloudflare blocks non-browser clients since 2026-12-19);
+chibis come from storage.sekai.best only. Every request, fallback included, counts toward the budget and keeps the gap.
 
 Constraints (spec 2026-11-04): one event per run, at most 40 requests, >= 5 s between requests, no Referer
 header, User-Agent names this project, existing files are never re-fetched. Started only by the hourly
@@ -91,11 +92,13 @@ def scenario_urls(bundle, sid, main=False):
 
 
 def background_url(bg):
-    return '%s/sekai-jp-assets/scenario/background/%s/%s.webp' % (BASE, bg, bg)
+    return '%s/sekai-jp-assets/scenario/background/%s/%s.webp' % (MOE, bg, bg)
 
 
 def sd_url(char_id):
-    return '%s/sekai-jp-assets/bonds_honor/character/chr_sd_%02d_01.webp' % (BASE, char_id)
+    # Moesekai keeps each image in a folder of its own name, unlike sekai.best's flat bonds_honor/character/.
+    name = 'chr_sd_%02d_01' % char_id
+    return '%s/sekai-jp-assets/bonds_honor/character/%s/%s.webp' % (MOE, name, name)
 
 
 def banner_urls(bundle):

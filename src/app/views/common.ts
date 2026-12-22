@@ -178,9 +178,10 @@ export function siteHeader(o: HeaderOpts = {}): HTMLElement[] {
   return [header, scrim, drawer];
 }
 
-/** Copyright notice (owner, 2026-11-04; contact sentence removed 2026-11-07): no e-mail, no takedown promise. */
+/** Copyright notice (owner, 2026-11-04; contact sentence removed 2026-11-07): no e-mail, no takedown promise.
+ *  Moesekai asks to be credited (owner, 2026-12-23); its name only, as no page may carry a pjsk.moe URL. */
 export function siteFooter(): HTMLElement {
-  return h('footer', { class: 'site-footer' }, '本站為非官方粉絲專案，遊戲內容著作權屬 SEGA、Colorful Palette、Crypton。');
+  return h('footer', { class: 'site-footer' }, '本站為非官方粉絲專案，遊戲內容著作權屬 SEGA、Colorful Palette、Crypton。部分劇本與素材取自 Moesekai。');
 }
 
 /** The episode list a story's pages link back to: 「這期的話數列表」, or 「主線的話數列表」 for a main-story chapter. */

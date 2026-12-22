@@ -10,7 +10,7 @@ test('library 與 event 頁都有頁尾，文字固定且不含信箱與 sekai.b
     const f = els.find(e => e.classList.contains('site-footer'))!;
     expect(f).toBeDefined();
     // Owner, 2026-11-07: drop the 「權利人如有疑慮，請透過 GitHub issue 聯絡」 sentence.
-    expect(f.textContent).toBe('本站為非官方粉絲專案，遊戲內容著作權屬 SEGA、Colorful Palette、Crypton。');
+    expect(f.textContent).toBe('本站為非官方粉絲專案，遊戲內容著作權屬 SEGA、Colorful Palette、Crypton。部分劇本與素材取自 Moesekai。');
     expect(f.textContent).not.toMatch(/@|sekai\.best|GitHub/);
     expect(f.querySelector('a')).toBeNull();
     expect(els.at(-1)).toBe(f);

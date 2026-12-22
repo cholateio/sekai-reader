@@ -130,8 +130,9 @@ class PlanTest(unittest.TestCase):
             'https://storage.pjsk.moe/sekai-tw-assets/event_story/event_x_2025/scenario/event_9_01.json',
             'https://storage.sekai.best/sekai-tc-assets/event_story/event_x_2025/scenario/event_9_01.asset'])
         self.assertEqual(fe.background_url('bg_a'),
-                         'https://storage.sekai.best/sekai-jp-assets/scenario/background/bg_a/bg_a.webp')
-        self.assertEqual(fe.sd_url(3), 'https://storage.sekai.best/sekai-jp-assets/bonds_honor/character/chr_sd_03_01.webp')
+                         'https://storage.pjsk.moe/sekai-jp-assets/scenario/background/bg_a/bg_a.webp')
+        self.assertEqual(fe.sd_url(3),
+                         'https://storage.pjsk.moe/sekai-jp-assets/bonds_honor/character/chr_sd_03_01/chr_sd_03_01.webp')
 
     def test_main_story_urls_use_the_unitstory_folder(self):
         self.assertEqual(fe.scenario_urls('light-sound-story-chapter', 'leo_01_00', main=True), [
