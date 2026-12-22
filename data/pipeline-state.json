@@ -9024,7 +9024,7 @@
   "msgbatch_017F13eAqsFJ3VhYVT4o5FXZ": "2026-12-05",
   "msgbatch_01FjGbcCSx5Uq4hEV41gubbx": "2026-12-10"
  },
- "pendingDeploy": false,
+ "pendingDeploy": true,
  "promptVersion": "v4-caps",
  "deployedSite": "93973cbf55aada70a4dbe7b27dde44787c4bab57fe38d07fd6844367fe8eacc7",
  "chibiSkel": "done",
