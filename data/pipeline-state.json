@@ -8659,9 +8659,9 @@
   "msgbatch_01W2dnMyq5Af6cfdL8MbJmMb": "2026-12-27",
   "msgbatch_019GH4EPk776Y4MN5y6JHthc": "2026-12-27"
  },
- "pendingDeploy": true,
+ "pendingDeploy": false,
  "promptVersion": "v4-caps",
- "deployedSite": "d5f839b4982c1a39da8d66260bdcc3dbbbe16a9cb053b8b6f1ec9283a453ee97",
+ "deployedSite": "96f249579fe76adf57e4ded0e67b113487b9a7b73d5bd01e24ae4b45eef7f61e",
  "chibiSkel": "done",
  "chibi": {
   "v2_sd_01ichika_casual": "done",
