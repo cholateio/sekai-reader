@@ -1,0 +1,600 @@
+{
+ "meta": {
+  "director": "ai",
+  "promptVersion": "v4-caps",
+  "model": "claude-opus-5-5",
+  "generatedAt": "2026-12-27"
+ },
+ "panels": [
+  {
+   "t": "talk",
+   "l": [
+    0,
+    1
+   ],
+   "wide": true,
+   "edge": 1,
+   "cam": {
+    "focus": [
+     0.5,
+     0.5
+    ],
+    "zoom": 1
+   }
+  },
+  {
+   "t": "mono",
+   "l": [
+    2
+   ],
+   "edge": -1,
+   "cam": {
+    "focus": [
+     0.4,
+     0.45
+    ],
+    "zoom": 1.6,
+    "blur": 4
+   }
+  },
+  {
+   "t": "close",
+   "l": [
+    3
+   ],
+   "tone": "serious",
+   "edge": 1,
+   "cam": {
+    "focus": [
+     0.55,
+     0.4
+    ],
+    "zoom": 1.9,
+    "blur": 3
+   }
+  },
+  {
+   "t": "beat",
+   "l": [
+    4
+   ],
+   "edge": 0,
+   "cam": {
+    "focus": [
+     0.5,
+     0.45
+    ],
+    "zoom": 1.3
+   }
+  },
+  {
+   "t": "talk",
+   "l": [
+    5,
+    6
+   ],
+   "tone": "serious",
+   "edge": -1,
+   "cam": {
+    "focus": [
+     0.3,
+     0.5
+    ],
+    "zoom": 1.25
+   }
+  },
+  {
+   "t": "close",
+   "l": [
+    7
+   ],
+   "tone": "serious",
+   "edge": 1,
+   "cam": {
+    "focus": [
+     0.6,
+     0.4
+    ],
+    "zoom": 2,
+    "blur": 3
+   }
+  },
+  {
+   "t": "talk",
+   "l": [
+    8
+   ],
+   "wide": true,
+   "edge": -1,
+   "cam": {
+    "focus": [
+     0.5,
+     0.5
+    ],
+    "zoom": 1
+   }
+  },
+  {
+   "t": "inset",
+   "l": [
+    9,
+    10
+   ],
+   "edge": 0,
+   "cam": {
+    "focus": [
+     0.45,
+     0.5
+    ],
+    "zoom": 1.3
+   }
+  },
+  {
+   "t": "talk",
+   "l": [
+    11,
+    12
+   ],
+   "edge": 1,
+   "cam": {
+    "focus": [
+     0.65,
+     0.45
+    ],
+    "zoom": 1.35
+   }
+  },
+  {
+   "t": "close",
+   "l": [
+    13
+   ],
+   "edge": -1,
+   "cam": {
+    "focus": [
+     0.5,
+     0.4
+    ],
+    "zoom": 1.9,
+    "blur": 3
+   }
+  },
+  {
+   "t": "talk",
+   "l": [
+    14,
+    15
+   ],
+   "edge": 1,
+   "cam": {
+    "focus": [
+     0.35,
+     0.5
+    ],
+    "zoom": 1.2
+   }
+  },
+  {
+   "t": "close",
+   "l": [
+    16
+   ],
+   "edge": 0,
+   "cam": {
+    "focus": [
+     0.55,
+     0.4
+    ],
+    "zoom": 1.8,
+    "blur": 3
+   }
+  },
+  {
+   "t": "beat",
+   "l": [
+    17
+   ],
+   "fx": "sparkle",
+   "edge": -1,
+   "cam": {
+    "focus": [
+     0.5,
+     0.45
+    ],
+    "zoom": 1.4
+   }
+  },
+  {
+   "t": "close",
+   "l": [
+    18,
+    19,
+    20
+   ],
+   "wide": true,
+   "edge": 1,
+   "cam": {
+    "focus": [
+     0.4,
+     0.4
+    ],
+    "zoom": 1.8,
+    "blur": 3
+   }
+  },
+  {
+   "t": "talk",
+   "l": [
+    21,
+    22
+   ],
+   "wide": true,
+   "edge": -1,
+   "cam": {
+    "focus": [
+     0.5,
+     0.5
+    ],
+    "zoom": 1
+   }
+  },
+  {
+   "t": "mono",
+   "l": [
+    23
+   ],
+   "edge": 0,
+   "cam": {
+    "focus": [
+     0.35,
+     0.5
+    ],
+    "zoom": 1.6,
+    "blur": 4
+   }
+  },
+  {
+   "t": "beat",
+   "l": [
+    24
+   ],
+   "edge": 1,
+   "cam": {
+    "focus": [
+     0.6,
+     0.45
+    ],
+    "zoom": 1.4
+   }
+  },
+  {
+   "t": "mono",
+   "l": [
+    25,
+    26
+   ],
+   "edge": -1,
+   "cam": {
+    "focus": [
+     0.5,
+     0.4
+    ],
+    "zoom": 1.6,
+    "blur": 4
+   }
+  },
+  {
+   "t": "insert",
+   "l": [
+    27
+   ],
+   "shape": [
+    "phone"
+   ],
+   "edge": 1,
+   "cam": {
+    "focus": [
+     0.7,
+     0.5
+    ],
+    "zoom": 1.4,
+    "blur": 5
+   }
+  },
+  {
+   "t": "beat",
+   "l": [
+    28
+   ],
+   "edge": 0,
+   "cam": {
+    "focus": [
+     0.4,
+     0.45
+    ],
+    "zoom": 1.3
+   }
+  },
+  {
+   "t": "insert",
+   "l": [
+    29,
+    30,
+    31
+   ],
+   "shape": [
+    "phone",
+    "phone",
+    "phone"
+   ],
+   "edge": -1,
+   "cam": {
+    "focus": [
+     0.7,
+     0.45
+    ],
+    "zoom": 1.4,
+    "blur": 5
+   }
+  },
+  {
+   "t": "beat",
+   "l": [
+    32
+   ],
+   "edge": 1,
+   "cam": {
+    "focus": [
+     0.45,
+     0.4
+    ],
+    "zoom": 1.45
+   }
+  },
+  {
+   "t": "insert",
+   "l": [
+    33,
+    34
+   ],
+   "shape": [
+    "phone",
+    "phone"
+   ],
+   "edge": -1,
+   "cam": {
+    "focus": [
+     0.7,
+     0.55
+    ],
+    "zoom": 1.4,
+    "blur": 5
+   }
+  },
+  {
+   "t": "close",
+   "l": [
+    35,
+    36
+   ],
+   "tone": "serious",
+   "edge": 0,
+   "cam": {
+    "focus": [
+     0.4,
+     0.4
+    ],
+    "zoom": 1.9,
+    "blur": 3
+   }
+  },
+  {
+   "t": "inset",
+   "l": [
+    37,
+    38
+   ],
+   "cut": [
+    37
+   ],
+   "edge": 1,
+   "cam": {
+    "focus": [
+     0.25,
+     0.5
+    ],
+    "zoom": 1.3
+   }
+  },
+  {
+   "t": "pair",
+   "l": [
+    39,
+    40
+   ],
+   "cut": [
+    39
+   ],
+   "tone": "serious",
+   "edge": -1,
+   "cam": {
+    "focus": [
+     0.2,
+     0.45
+    ],
+    "zoom": 1.25
+   }
+  },
+  {
+   "t": "talk",
+   "l": [
+    41,
+    42,
+    43
+   ],
+   "tone": "serious",
+   "edge": 1,
+   "cam": {
+    "focus": [
+     0.55,
+     0.5
+    ],
+    "zoom": 1.2
+   }
+  },
+  {
+   "t": "inset",
+   "l": [
+    44,
+    45
+   ],
+   "cut": [
+    44
+   ],
+   "tone": "serious",
+   "edge": 0,
+   "cam": {
+    "focus": [
+     0.3,
+     0.45
+    ],
+    "zoom": 1.35
+   }
+  },
+  {
+   "t": "beat",
+   "l": [
+    46
+   ],
+   "shape": [
+    "shout"
+   ],
+   "edge": -1,
+   "cam": {
+    "focus": [
+     0.6,
+     0.4
+    ],
+    "zoom": 1.45
+   }
+  },
+  {
+   "t": "talk",
+   "l": [
+    47,
+    48
+   ],
+   "tone": "serious",
+   "edge": 1,
+   "cam": {
+    "focus": [
+     0.25,
+     0.5
+    ],
+    "zoom": 1.25
+   }
+  },
+  {
+   "t": "close",
+   "l": [
+    49,
+    50
+   ],
+   "tone": "serious",
+   "edge": -1,
+   "cam": {
+    "focus": [
+     0.3,
+     0.4
+    ],
+    "zoom": 1.8,
+    "blur": 3
+   }
+  },
+  {
+   "t": "inset",
+   "l": [
+    51,
+    52
+   ],
+   "edge": 0,
+   "cam": {
+    "focus": [
+     0.55,
+     0.45
+    ],
+    "zoom": 1.35
+   }
+  },
+  {
+   "t": "close",
+   "l": [
+    53
+   ],
+   "shape": [
+    "shout"
+   ],
+   "tone": "serious",
+   "edge": 1,
+   "cam": {
+    "focus": [
+     0.5,
+     0.4
+    ],
+    "zoom": 2,
+    "blur": 3
+   }
+  },
+  {
+   "t": "talk",
+   "l": [
+    54,
+    55
+   ],
+   "shape": [
+    "shout",
+    "shout"
+   ],
+   "tone": "serious",
+   "edge": -1,
+   "cam": {
+    "focus": [
+     0.65,
+     0.5
+    ],
+    "zoom": 1.3
+   }
+  },
+  {
+   "t": "beat",
+   "l": [
+    56
+   ],
+   "edge": 1,
+   "cam": {
+    "focus": [
+     0.45,
+     0.45
+    ],
+    "zoom": 1.45,
+    "blur": 1
+   }
+  },
+  {
+   "t": "impact",
+   "l": [
+    57
+   ],
+   "tone": "serious",
+   "edge": 0,
+   "cam": {
+    "focus": [
+     0.5,
+     0.4
+    ],
+    "zoom": 1.2,
+    "blur": 2
+   }
+  }
+ ]
+}

@@ -10,7 +10,7 @@
   "2026-12-05": 11.030752,
   "2026-12-10": 0.462902,
   "2026-12-22": 0.571212,
-  "2026-12-27": 3.46413
+  "2026-12-27": 3.026434
  },
  "events": {
   "1": {
@@ -8622,32 +8622,20 @@
  },
  "batches": [
   {
-   "id": "msgbatch_0187MXWfLq3sVwQoCX5pZ4y4",
+   "id": "msgbatch_01W2dnMyq5Af6cfdL8MbJmMb",
    "day": "2026-12-27",
-   "eventId": 230,
+   "eventId": 229,
    "sids": [
-    "event_230_01",
-    "event_230_02",
-    "event_230_03",
-    "event_230_04",
-    "event_230_05",
-    "event_230_06",
-    "event_230_07",
-    "event_230_08",
-    "event_230_09",
-    "event_230_10",
-    "event_230_11",
-    "event_230_12",
-    "event_230_13",
-    "event_230_14",
-    "event_230_15",
-    "event_230_16",
-    "event_230_17",
-    "event_230_18",
-    "event_230_19",
-    "event_230_20"
+    "event_229_01",
+    "event_229_02",
+    "event_229_03",
+    "event_229_04",
+    "event_229_05",
+    "event_229_06",
+    "event_229_07",
+    "event_229_08"
    ],
-   "estUsd": 3.4641300000000004,
+   "estUsd": 1.386094,
    "promptVersion": "v4-caps"
   }
  ],
@@ -8667,9 +8655,10 @@
   "msgbatch_017F13eAqsFJ3VhYVT4o5FXZ": "2026-12-05",
   "msgbatch_01FjGbcCSx5Uq4hEV41gubbx": "2026-12-10",
   "msgbatch_01MFUFaj4QQqtENAa9rCR6CP": "2026-12-22",
-  "msgbatch_0187MXWfLq3sVwQoCX5pZ4y4": "2026-12-27"
+  "msgbatch_0187MXWfLq3sVwQoCX5pZ4y4": "2026-12-27",
+  "msgbatch_01W2dnMyq5Af6cfdL8MbJmMb": "2026-12-27"
  },
- "pendingDeploy": false,
+ "pendingDeploy": true,
  "promptVersion": "v4-caps",
  "deployedSite": "c042ac5c0edf2798a5a94a61c74e7eb5ba7933e95bed8031b628efda525b9762",
  "chibiSkel": "done",
@@ -11345,42 +11334,43 @@
   },
   "229": {
    "kind": "new",
-   "assets": "pending",
+   "assets": "done",
    "failures": 0,
    "eps": {
     "event_229_01": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "event_229_02": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "event_229_03": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "event_229_04": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "event_229_05": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "event_229_06": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "event_229_07": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "event_229_08": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     }
-   }
+   },
+   "assetsAt": "2026-12-27T07:26:08.732Z"
   },
   "230": {
    "kind": "new",
@@ -11388,83 +11378,83 @@
    "failures": 0,
    "eps": {
     "event_230_01": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "event_230_02": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "event_230_03": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "event_230_04": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "event_230_05": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "event_230_06": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "event_230_07": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "event_230_08": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "event_230_09": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "event_230_10": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "event_230_11": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "event_230_12": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "event_230_13": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "event_230_14": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "event_230_15": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "event_230_16": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "event_230_17": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "event_230_18": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "event_230_19": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "event_230_20": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     }
    },
