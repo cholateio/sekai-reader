@@ -10,7 +10,7 @@
   "2026-12-05": 11.030752,
   "2026-12-10": 0.462902,
   "2026-12-22": 0.571212,
-  "2026-12-27": 14.453464
+  "2026-12-27": 15.343994
  },
  "events": {
   "1": {
@@ -8622,19 +8622,20 @@
  },
  "batches": [
   {
-   "id": "msgbatch_01KiQJkX8iQcE2yudXPpYFoL",
+   "id": "msgbatch_012duxLNzLqf1qvYtw4a1Z5S",
    "day": "2026-12-27",
-   "eventId": 214,
+   "eventId": 213,
    "sids": [
-    "wl_3rd_group5_01",
-    "wl_3rd_group5_02",
-    "wl_3rd_group5_03",
-    "wl_3rd_group5_04",
-    "wl_3rd_group5_05",
-    "wl_3rd_group5_06",
-    "wl_3rd_group5_07"
+    "event_213_01",
+    "event_213_02",
+    "event_213_03",
+    "event_213_04",
+    "event_213_05",
+    "event_213_06",
+    "event_213_07",
+    "event_213_08"
    ],
-   "estUsd": 1.23035,
+   "estUsd": 1.36433,
    "promptVersion": "v4-caps"
   }
  ],
@@ -8670,9 +8671,10 @@
   "msgbatch_012oDtsthb39dzREPzoQ8dKy": "2026-12-27",
   "msgbatch_01GPQfXQVY7rPvusEJesFaQ5": "2026-12-27",
   "msgbatch_01JkZbkB78ecXG6KKpTQ8h4R": "2026-12-27",
-  "msgbatch_01KiQJkX8iQcE2yudXPpYFoL": "2026-12-27"
+  "msgbatch_01KiQJkX8iQcE2yudXPpYFoL": "2026-12-27",
+  "msgbatch_012duxLNzLqf1qvYtw4a1Z5S": "2026-12-27"
  },
- "pendingDeploy": false,
+ "pendingDeploy": true,
  "promptVersion": "v4-caps",
  "deployedSite": "dae2a76e650bc9da6bc3cfb1573821107112e7c1b0501b838c744ccf222a7e34",
  "chibiSkel": "done",
@@ -9534,17 +9536,20 @@
   "145": {
    "kind": "old",
    "assets": "pending",
-   "failures": 0
+   "failures": 0,
+   "banner": "done"
   },
   "146": {
    "kind": "old",
    "assets": "pending",
-   "failures": 0
+   "failures": 0,
+   "banner": "done"
   },
   "147": {
    "kind": "old",
    "assets": "pending",
-   "failures": 0
+   "failures": 0,
+   "banner": "done"
   },
   "148": {
    "kind": "old",
@@ -10639,42 +10644,44 @@
   },
   "213": {
    "kind": "new",
-   "assets": "pending",
+   "assets": "done",
    "failures": 0,
    "eps": {
     "event_213_01": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "event_213_02": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "event_213_03": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "event_213_04": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "event_213_05": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "event_213_06": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "event_213_07": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "event_213_08": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     }
-   }
+   },
+   "assetsAt": "2026-12-27T21:25:57.650Z",
+   "banner": "done"
   },
   "214": {
    "kind": "new",
@@ -10682,31 +10689,31 @@
    "failures": 0,
    "eps": {
     "wl_3rd_group5_01": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "wl_3rd_group5_02": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "wl_3rd_group5_03": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "wl_3rd_group5_04": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "wl_3rd_group5_05": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "wl_3rd_group5_06": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "wl_3rd_group5_07": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     }
    },
