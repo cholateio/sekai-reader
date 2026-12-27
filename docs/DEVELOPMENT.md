@@ -86,7 +86,7 @@ Cloudflare Worker `sekai-reader-cron`（`worker/`）每小時 :23 呼叫 GitHub 
 - 主線劇情（目錄裡的 `mains`，id 是 9000＋章節 id）不受這條限制，官方規範允許公開主線；產線只在沒有已結束的新活動要抓時才抓主線，一次一個章節（`docs/specs/2026-12-06-unit-story-design.md`）。手動補抓：`gh workflow run pipeline.yml -f event=9005`。
 - 不要手動上傳既有的 `dist/`，也不要開 Cloudflare Pages 的 Git 整合；部署只由產線在建置後立刻執行。`dist/` 含遊戲素材，絕不提交。
 - 對素材鏡像站（storage.pjsk.moe、storage.sekai.best）的請求只能走 `scripts/fetch_episode.py`，一輪一期活動或一段主線，不要寫迴圈掃描（規則全文在 `AGENTS.md` 的 Constraints）。
-- 劇本和活動橫幅先向 storage.pjsk.moe（Moesekai）要，失敗才向 storage.sekai.best 要；背景、角色圖和小人只向 storage.sekai.best 要。2026-12 起 sekai.best 的繁中素材停在 180 期，若哪天 pjsk.moe 也停了，症狀一樣是新活動一直卡在 `jp` 或 `missing`（見 `docs/specs/2026-12-05-tw-mirror-design.md`）。
+- 劇本和活動橫幅先向 storage.pjsk.moe（Moesekai）要，失敗才向 storage.sekai.best 要；背景、角色圖、日文劇本和日服橫幅只向 storage.pjsk.moe 要；小人只向 storage.sekai.best 要。2026-12 起 sekai.best 的繁中素材停在 180 期，若哪天 pjsk.moe 也停了，症狀一樣是新活動一直卡在 `jp` 或 `missing`（見 `docs/specs/2026-12-05-tw-mirror-design.md`）。
 - 分鏡只存行號，不能寫進任何台詞文字；驗證不過的分鏡會靜默改用規則分鏡（看主控台警告）。
 - Spine 執行環境要求開發者持有 Spine Editor 授權（owner 於 2026-12 購買 Essential）。`src/art/spine/player.ts` 開頭的授權聲明是 `/*!` 註解，壓縮後仍會留在播放程式的 chunk 裡，不要刪。
 - 話數的身分以 `.asset` 的 `m_Name` 為準，檔內的 `ScenarioId` 可能是錯的（event_173_01 寫成 event_172_01）。

@@ -967,7 +967,7 @@ class ChibisTest(unittest.TestCase):
 
 
 class JapaneseTest(unittest.TestCase):
-    """--lang jp (local trial, 2026-12-26): the JP script from one mirror, kept apart, under the JP close time."""
+    """--lang jp (spec 2026-12-26): the JP script from one mirror, kept apart, under the JP close time."""
     EVENT = EventTest.EVENT
     JP_URL = fe.scenario_urls('b', 'event_9_01', lang='jp')[0]
     NOW = calendar.timegm((2026, 6, 1, 0, 0, 0))
