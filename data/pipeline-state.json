@@ -10,7 +10,7 @@
   "2026-12-05": 11.030752,
   "2026-12-10": 0.462902,
   "2026-12-22": 0.571212,
-  "2026-12-27": 11.628226
+  "2026-12-27": 12.785292
  },
  "events": {
   "1": {
@@ -8622,14 +8622,20 @@
  },
  "batches": [
   {
-   "id": "msgbatch_01LB69EiEaJUZF98YAu5QZU5",
+   "id": "msgbatch_01KH8i2vV9iewSma88HzNLv6",
    "day": "2026-12-27",
-   "eventId": 218,
+   "eventId": 217,
    "sids": [
-    "wl_3rd_finale_01",
-    "wl_3rd_finale_02"
+    "event_217_01",
+    "event_217_02",
+    "event_217_03",
+    "event_217_04",
+    "event_217_05",
+    "event_217_06",
+    "event_217_07",
+    "event_217_08"
    ],
-   "estUsd": 0.342678,
+   "estUsd": 1.372866,
    "promptVersion": "v4-caps"
   }
  ],
@@ -8660,9 +8666,10 @@
   "msgbatch_013bm8fMvV9R7BkqR5jr6QYJ": "2026-12-27",
   "msgbatch_01Wq4CWq4rfDuybqvsykCHRX": "2026-12-27",
   "msgbatch_01Gd751pxcnZkoh6GvmK7Rjp": "2026-12-27",
-  "msgbatch_01LB69EiEaJUZF98YAu5QZU5": "2026-12-27"
+  "msgbatch_01LB69EiEaJUZF98YAu5QZU5": "2026-12-27",
+  "msgbatch_01KH8i2vV9iewSma88HzNLv6": "2026-12-27"
  },
- "pendingDeploy": false,
+ "pendingDeploy": true,
  "promptVersion": "v4-caps",
  "deployedSite": "778ed6bf97832666954938f7cb1daa6d5db91b15255a40fe4b1a3d1a249f8667",
  "chibiSkel": "done",
@@ -9584,17 +9591,20 @@
   "157": {
    "kind": "old",
    "assets": "pending",
-   "failures": 0
+   "failures": 0,
+   "banner": "done"
   },
   "158": {
    "kind": "old",
    "assets": "pending",
-   "failures": 0
+   "failures": 0,
+   "banner": "done"
   },
   "159": {
    "kind": "old",
    "assets": "pending",
-   "failures": 0
+   "failures": 0,
+   "banner": "done"
   },
   "160": {
    "kind": "old",
@@ -10769,42 +10779,44 @@
   },
   "217": {
    "kind": "new",
-   "assets": "pending",
+   "assets": "done",
    "failures": 0,
    "eps": {
     "event_217_01": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "event_217_02": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "event_217_03": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "event_217_04": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "event_217_05": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "event_217_06": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "event_217_07": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     },
     "event_217_08": {
-     "s": "manual",
-     "tries": 0
+     "s": "batch",
+     "tries": 1
     }
-   }
+   },
+   "assetsAt": "2026-12-27T16:25:54.690Z",
+   "banner": "done"
   },
   "218": {
    "kind": "new",
@@ -10812,11 +10824,11 @@
    "failures": 0,
    "eps": {
     "wl_3rd_finale_01": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "wl_3rd_finale_02": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     }
    },
