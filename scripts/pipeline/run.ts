@@ -1,5 +1,5 @@
 // Usage: tsx scripts/pipeline/run.ts <plan|fetch|direct|mark-deployed> [--event N] [--direct N]
-// env: BACKFILL (on|off), CHIBIS (on|off), DIRECT_DAILY_USD (default 20), ANTHROPIC_API_KEY (absent: no storyboard API calls).
+// env: BACKFILL (on|off), JAPANESE (on|off), CHIBIS (on|off), DIRECT_DAILY_USD (default 20), ANTHROPIC_API_KEY (absent: no storyboard API calls).
 import { execFile, execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -7,12 +7,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import Anthropic from '@anthropic-ai/sdk';
-import { parseScenario } from '../../src/scenario/parse';
+import { parseScenario, type Lang } from '../../src/scenario/parse';
 import type { RawScenario } from '../../src/scenario/types';
+import { validateStoryboard } from '../../src/storyboard/validate';
 import { collectBatches, PROMPT_VERSION, reconcile, requeueForPrompt, submitDue, type DirectorDeps } from './director';
 import {
   authorizeDirect, BANNER_MAX, bannerLane, isRunning, mainBannerLane, recordMainBanner, chibiDue, chibiLane, dayOf, dueEpisodes, loadState, pickEvent, recordBanner, recordChibi, recordChibiLane, recordChibiSkel, recordFetch, saveState, seedState,
-  spentToday, syncIndex,
+  spentToday, syncIndex, syncJp,
   type FetchStatus, type IndexFile, type PipelineState,
 } from './state';
 
@@ -35,8 +36,12 @@ export interface RunDeps {
   statePath: string; indexPath: string; boardsDir: string;
   /** Bucket-relative paths the workflow's sync-up step deletes from R2 (rclone copy never deletes). */
   r2DeletePath?: string;
-  fetchEvent(id: number): Promise<FetchResult>;
-  buildEpisode(sid: string): Promise<boolean>;
+  /** The JP server's index; read only while env.japanese is on. */
+  jpIndexPath?: string;
+  fetchEvent(id: number, lang: Lang): Promise<FetchResult>;
+  buildEpisode(sid: string, lang: Lang): Promise<boolean>;
+  /** Whether the committed storyboard suits that language's script; null when there is no board yet. */
+  boardFits?(sid: string, lang: Lang): boolean | null;
   /** Banner lane (spec 2026-11-07): home banners of at most 4 events, one request each. */
   fetchBanners(ids: number[], mains?: string[]): Promise<BannersResult>;
   /** Converts raw banners that have no public copy yet and rewrites the manifest; failed = undecodable bundles. */
@@ -55,14 +60,14 @@ export interface RunDeps {
   rebuildEpisodes(): Promise<RebuildResult>;
   /** null without ANTHROPIC_API_KEY: the direct phase makes no API calls. runOnce supplies persist. */
   director: Omit<DirectorDeps, 'persist'> | null;
-  env: { backfill: boolean; dailyCapUsd: number; chibis?: boolean };
+  env: { backfill: boolean; dailyCapUsd: number; chibis?: boolean; japanese?: boolean };
   now(): Date; log(line: string): void;
   sleep(ms: number): Promise<void>;
 }
 export type Phase = 'plan' | 'fetch' | 'direct' | 'mark-deployed';
 export interface RunOptions { phase: Phase; event?: number; direct?: number }
 export interface RunSummary {
-  phase: Phase; picked?: { id: number; reason: string }; fetch?: FetchResult; built: string[]; authorized: number[];
+  phase: Phase; picked?: { id: number; reason: string; lang?: 'jp' }; misfits?: string[]; fetch?: FetchResult; built: string[]; authorized: number[];
   reconciled?: { adopted: string[] }; collected?: { done: string[]; retry: string[]; fallback: string[]; pending: string[] };
   submitted: string[]; skipped: string[]; deploy: boolean; spentToday?: number; failed?: string;
   /** plan phase: why this run needs the R2 assets; empty = idle. */
@@ -101,7 +106,7 @@ export function fetchResultFromChild(code: number, lastLine: string): FetchResul
  * static files, storyboards, build config and the event index (its `built` date is shown in the library).
  */
 // Every local module vite.config.ts imports belongs here too (tests/pipeline.run.test.ts checks it): they shape dist.
-export const SITE_PATHS = ['index.html', 'src', 'static', 'storyboards', 'data/tc-event-index.json', 'data/tc-event-outlines.json', 'vite.config.ts', 'scripts/security_headers.ts', 'scripts/check_publishable.ts', 'tsconfig.json', 'package.json', 'package-lock.json'];
+export const SITE_PATHS = ['index.html', 'src', 'static', 'storyboards', 'data/tc-event-index.json', 'data/tc-event-outlines.json', 'data/jp-event-index.json', 'data/jp-event-outlines.json', 'vite.config.ts', 'scripts/security_headers.ts', 'scripts/check_publishable.ts', 'tsconfig.json', 'package.json', 'package-lock.json'];
 
 /** What the episode JSON is made of besides the raw script: parser, shared writer and chibi catalogue. */
 export const EPISODE_PATHS = ['src/scenario', 'scripts/episode_json.ts', 'data/chibi-index.json'];
@@ -126,12 +131,13 @@ const boardSids = (dir: string) =>
 export async function runOnce(d: RunDeps, o: RunOptions): Promise<RunSummary> {
   const sum: RunSummary = { phase: o.phase, built: [], authorized: [], submitted: [], skipped: [], deploy: false };
   const index = JSON.parse(fs.readFileSync(d.indexPath, 'utf8')) as IndexFile;
+  const jp = d.env.japanese ? loadJpIndex(d) : null;
   const now = d.now();
   const s: PipelineState = loadState(d.statePath) ?? seedState(index, boardSids(d.boardsDir), now);
   try {
-    if (o.phase === 'plan') planPhase(d, o, s, index, sum);
-    else if (o.phase === 'fetch') await fetchPhase(d, o, s, index, sum);
-    else if (o.phase === 'direct') await directPhase(d, s, index, sum);
+    if (o.phase === 'plan') planPhase(d, o, s, index, jp, sum);
+    else if (o.phase === 'fetch') await fetchPhase(d, o, s, index, jp, sum);
+    else if (o.phase === 'direct') await directPhase(d, s, index, jp, sum);
     else { s.pendingDeploy = false; s.deployedSite = d.siteHash(); }
   } catch (e) {
     sum.failed = e instanceof Error ? e.message : String(e);
@@ -145,16 +151,26 @@ export async function runOnce(d: RunDeps, o: RunOptions): Promise<RunSummary> {
   return sum;
 }
 
+/** Null (Japanese lane idle this run) when the file is missing or is not marked as the JP server's: its close times
+ *  decide what may be fetched, so another server's index must never stand in for it. */
+function loadJpIndex(d: RunDeps): IndexFile | null {
+  if (!d.jpIndexPath || !fs.existsSync(d.jpIndexPath)) { d.log('no JP index; Japanese scripts skipped'); return null; }
+  const jp = JSON.parse(fs.readFileSync(d.jpIndexPath, 'utf8')) as IndexFile;
+  if (jp.server === 'jp') return jp;
+  d.log('the JP index is not marked server=jp; Japanese scripts skipped');
+  return null;
+}
+
 /**
  * Reasons this run has work for the fetch, direct or deploy steps; each mirrors a condition those phases act on.
  * An idle run (no reasons) skips both R2 syncs, both phases and the deploy, so whatever they would do must show up
  * here. Not covered: reconcile adopting a batch lost by a crashed runner waits for the next run with work.
  */
-export function workReasons(s: PipelineState, index: IndexFile, o: RunOptions, env: RunDeps['env'], now: Date, chibiNames: string[] = [], buildKey?: string): string[] {
+export function workReasons(s: PipelineState, index: IndexFile, o: RunOptions, env: RunDeps['env'], now: Date, chibiNames: string[] = [], buildKey?: string, jp: IndexFile | null = null): string[] {
   const why: string[] = [];
   if (o.event !== undefined || (o.direct ?? 0) > 0) why.push('manual inputs');
-  const picked = pickEvent(s, index, { backfill: env.backfill, now, forced: o.event });
-  if (picked) why.push(`event ${picked.id} (${picked.reason})`);
+  const picked = pickEvent(s, index, { backfill: env.backfill, now, forced: o.event, jp });
+  if (picked) why.push(`event ${picked.id} (${picked.reason}${picked.lang ? ', Japanese' : ''})`);
   const events = bannerLane(s, index, now);
   if (events.length || mainBannerLane(s, index, BANNER_MAX - events.length).length) why.push('banners due');
   if (env.chibis && chibiDue(s, chibiNames, dayOf(now))) why.push('chibis due');
@@ -163,45 +179,54 @@ export function workReasons(s: PipelineState, index: IndexFile, o: RunOptions, e
   if (s.promptVersion !== PROMPT_VERSION) why.push('prompt version changed');
   if (s.bannerBuildFailed) why.push('banner build retry');
   if (s.chibiPublishFailed) why.push('chibi publish retry');
-  if (dueEpisodes(s, index).length) why.push('storyboards due');
+  if (dueEpisodes(s, index, jp).length) why.push('storyboards due');
   if (buildKey !== undefined && buildKey !== s.episodeBuild && buildKey !== s.episodeBuildFailed) why.push('episode rebuild');
   return why;
 }
 
-function planPhase(d: RunDeps, o: RunOptions, s: PipelineState, index: IndexFile, sum: RunSummary) {
+function syncBoth(d: RunDeps, s: PipelineState, index: IndexFile, jp: IndexFile | null) {
   const added = syncIndex(s, index, d.now());
   if (added.length) d.log(`new events: ${added.join(', ')}`);
+  const addedJp = jp ? syncJp(s, jp) : [];
+  if (addedJp.length) d.log(`new Japanese events: ${addedJp.length}`);
+}
+
+function planPhase(d: RunDeps, o: RunOptions, s: PipelineState, index: IndexFile, jp: IndexFile | null, sum: RunSummary) {
+  syncBoth(d, s, index, jp);
   if (d.siteHash() !== s.deployedSite && !s.pendingDeploy) {
     s.pendingDeploy = true;
     d.log('site sources changed since the last deploy');
   }
-  sum.work = workReasons(s, index, o, d.env, d.now(), d.env.chibis ? parseChibiNames(d.chibiCatalogue()) : [], d.episodeBuildKey());
+  sum.work = workReasons(s, index, o, d.env, d.now(), d.env.chibis ? parseChibiNames(d.chibiCatalogue()) : [], d.episodeBuildKey(), jp);
   d.log(sum.work.length ? `work: ${sum.work.join('; ')}` : 'idle: nothing to fetch, direct or deploy');
 }
 
-async function fetchPhase(d: RunDeps, o: RunOptions, s: PipelineState, index: IndexFile, sum: RunSummary) {
+async function fetchPhase(d: RunDeps, o: RunOptions, s: PipelineState, index: IndexFile, jp: IndexFile | null, sum: RunSummary) {
   const now = d.now();
-  const added = syncIndex(s, index, now);
-  if (added.length) d.log(`new events: ${added.join(', ')}`);
-  const picked = pickEvent(s, index, { backfill: d.env.backfill, now, forced: o.event });
+  syncBoth(d, s, index, jp);
+  const picked = pickEvent(s, index, { backfill: d.env.backfill, now, forced: o.event, jp });
   if (picked) {
     sum.picked = picked;
-    d.log(`event ${picked.id} (${picked.reason})`);
-    const r = await d.fetchEvent(picked.id);
+    const lang: Lang = picked.lang ?? 'tc';
+    d.log(`event ${picked.id} (${picked.reason}${picked.lang ? ', Japanese' : ''})`);
+    const r = await d.fetchEvent(picked.id, lang);
     sum.fetch = r;
     d.log(`fetch ${picked.id}: ${r.status}, ${r.requests} requests`);
     let result: { status: FetchStatus; error?: string } = r;
     if (r.status === 'done' || r.status === 'partial' || r.status === 'missing') {
       for (const sid of r.sids) {
-        if (!(await d.buildEpisode(sid))) { result = { status: 'error', error: `build ${sid}` }; break; }
+        if (!(await d.buildEpisode(sid, lang))) { result = { status: 'error', error: `build ${sid}` }; break; }
         sum.built.push(sid);
+        // The reader falls back to the rule-based board for these; counted so a real mismatch shows up.
+        if (d.boardFits?.(sid, lang) === false) (sum.misfits ??= []).push(sid);
       }
     }
-    recordFetch(s, picked.id, result, now);
-    const gone = (r.removed ?? []).filter(f => /^[a-z0-9_]+\.asset$/.test(f)).map(f => `raw/${f}`);
+    if (sum.misfits) d.log(`storyboards that do not fit the ${lang} script: ${sum.misfits.join(', ')}`);
+    recordFetch(s, picked.id, result, now, lang);
+    const gone = (r.removed ?? []).filter(f => /^[a-z0-9_]+\.asset$/.test(f)).map(f => (lang === 'jp' ? `raw/jp/${f}` : `raw/${f}`));
     if (gone.length && d.r2DeletePath) {
       fs.appendFileSync(d.r2DeletePath, gone.map(g => `${g}\n`).join(''));
-      d.log(`Japanese scripts to remove from R2: ${gone.join(', ')}`);
+      d.log(`rejected scripts to remove from R2: ${gone.join(', ')}`);
     }
   }
   await bannerPhase(d, s, index, sum);
@@ -320,14 +345,14 @@ async function rebuildPhase(d: RunDeps, s: PipelineState, sum: RunSummary) {
   else s.episodeBuildFailed = key;
 }
 
-async function directPhase(d: RunDeps, s: PipelineState, index: IndexFile, sum: RunSummary) {
+async function directPhase(d: RunDeps, s: PipelineState, index: IndexFile, jp: IndexFile | null, sum: RunSummary) {
   if (!d.director) { d.log('no ANTHROPIC_API_KEY; storyboards not requested'); return; }
   const dd: DirectorDeps = { ...d.director, persist: () => saveState(d.statePath, s) };
   const requeued = requeueForPrompt(s);
   if (requeued.length) d.log(`prompt changed; ${requeued.length} fallback episodes requeued`);
   sum.reconciled = await reconcile(dd, s);
   sum.collected = await collectBatches(dd, s);
-  const r = await submitDue(dd, s, index, { dailyCapUsd: d.env.dailyCapUsd });
+  const r = await submitDue(dd, s, index, { dailyCapUsd: d.env.dailyCapUsd, jp });
   sum.submitted = r.submitted;
   sum.skipped = r.skipped;
 }
@@ -347,9 +372,9 @@ function run(cmd: string, args: string[], timeoutMs: number): Promise<{ code: nu
   });
 }
 
-export function spawnFetch(script: string, log: (line: string) => void): (id: number) => Promise<FetchResult> {
-  return async id => {
-    const r = await run('python3', [script, '--event', String(id)], 20 * 60e3);
+export function spawnFetch(script: string, log: (line: string) => void): (id: number, lang?: Lang) => Promise<FetchResult> {
+  return async (id, lang = 'tc') => {
+    const r = await run('python3', [script, '--event', String(id), ...(lang === 'jp' ? ['--lang', 'jp'] : [])], 20 * 60e3);
     const lines = r.stdout.split('\n').map(l => l.trim()).filter(Boolean);
     for (const l of lines.slice(0, -1)) log(l);
     if (r.stderr.trim()) log(r.stderr.trim().split('\n').slice(-5).join('\n'));
@@ -455,24 +480,30 @@ export function committedFile(file: string): string | null {
   }
 }
 
+const rawScript = (sid: string, lang: Lang) => path.join('assets/raw', ...(lang === 'jp' ? ['jp'] : []), `${sid}.asset`);
+function readEpisode(sid: string, lang: Lang) {
+  const f = rawScript(sid, lang);
+  return fs.existsSync(f) ? parseScenario(JSON.parse(fs.readFileSync(f, 'utf8')) as RawScenario, undefined, lang) : null;
+}
+
 function realDeps(): RunDeps {
   const log = (line: string) => console.log(line);
   const key = process.env.ANTHROPIC_API_KEY;
   const prompt = fs.readFileSync('prompts/storyboard_director.md', 'utf8').split(/\n---\n/).slice(1).join('\n---\n').trim();
   const director: RunDeps['director'] = key ? {
     client: new Anthropic({ apiKey: key }),
-    compact: async sid => {
-      const r = await run('python3', ['scripts/compact_script.py', path.join('assets/raw', `${sid}.asset`)], 60e3);
+    compact: async (sid, lang) => {
+      const r = await run('python3', ['scripts/compact_script.py', rawScript(sid, lang)], 60e3);
       if (r.code !== 0) throw new Error(`compact ${sid}: exit ${r.code}`);
       return r.stdout;
     },
-    readEpisode: sid => parseScenario(JSON.parse(fs.readFileSync(path.join('assets/raw', `${sid}.asset`), 'utf8')) as RawScenario),
+    readEpisode,
     writeBoard: (sid, board) => fs.writeFileSync(path.join('storyboards', `${sid}.json`), JSON.stringify(board, null, 1) + '\n'),
     prompt, now: () => new Date(), log,
   } : null;
   const cap = Number(process.env.DIRECT_DAILY_USD);
   return {
-    statePath: 'data/pipeline-state.json', indexPath: 'data/tc-event-index.json', boardsDir: 'storyboards',
+    statePath: 'data/pipeline-state.json', indexPath: 'data/tc-event-index.json', jpIndexPath: 'data/jp-event-index.json', boardsDir: 'storyboards',
     r2DeletePath: 'assets/r2-delete.txt',
     fetchEvent: spawnFetch('scripts/fetch_episode.py', log),
     fetchBanners: spawnBanners('scripts/fetch_episode.py', log),
@@ -501,8 +532,12 @@ function realDeps(): RunDeps {
         return { ok: false, copied: 0, changed: false };
       }
     },
-    buildEpisode: async sid => {
-      const r = await run('npx', ['tsx', 'scripts/build_episode.ts', sid], 10 * 60e3);
+    boardFits: (sid, lang) => {
+      const f = path.join('storyboards', `${sid}.json`), ep = readEpisode(sid, lang);
+      return fs.existsSync(f) && ep ? validateStoryboard(JSON.parse(fs.readFileSync(f, 'utf8')), ep).ok : null;
+    },
+    buildEpisode: async (sid, lang) => {
+      const r = await run('npx', ['tsx', 'scripts/build_episode.ts', sid, ...(lang === 'jp' ? ['--lang', 'jp'] : [])], 10 * 60e3);
       if (r.stdout.trim()) log(r.stdout.trim());
       if (r.code !== 0) log(`build ${sid} failed: exit ${r.code} ${r.stderr.trim().split('\n').slice(-3).join(' ')}`);
       return r.code === 0;
@@ -515,7 +550,7 @@ function realDeps(): RunDeps {
       return rebuildResultFromChild(r.code, r.stdout.trim().split('\n').at(-1) ?? '');
     },
     director,
-    env: { backfill: process.env.BACKFILL === 'on', chibis: process.env.CHIBIS === 'on', dailyCapUsd: process.env.DIRECT_DAILY_USD && Number.isFinite(cap) && cap >= 0 ? cap : 20 },
+    env: { backfill: process.env.BACKFILL === 'on', chibis: process.env.CHIBIS === 'on', japanese: process.env.JAPANESE === 'on', dailyCapUsd: process.env.DIRECT_DAILY_USD && Number.isFinite(cap) && cap >= 0 ? cap : 20 },
     now: () => new Date(), log,
     sleep: ms => new Promise(res => setTimeout(res, ms)),
   };
@@ -532,7 +567,7 @@ phases:
 options (fetch only):
   --event N      process event N first; naming an old event also authorizes its storyboards
   --direct N     authorize storyboards for the N newest old events whose assets are done
-env: BACKFILL=on|off, DIRECT_DAILY_USD (default 20)`;
+env: BACKFILL=on|off, JAPANESE=on|off (Japanese scripts), DIRECT_DAILY_USD (default 20)`;
 
 function writeGithub(sum: RunSummary) {
   if (process.env.GITHUB_OUTPUT) {
@@ -544,7 +579,8 @@ function writeGithub(sum: RunSummary) {
   if (sum.phase === 'plan') {
     lines.push(`- work: ${sum.work?.length ? sum.work.join('; ') : 'none (idle: R2 sync, fetch, direct and deploy skipped)'}`);
   } else if (sum.phase === 'fetch') {
-    lines.push(`- event: ${sum.picked ? `${sum.picked.id} (${sum.picked.reason})` : '-'}`);
+    lines.push(`- event: ${sum.picked ? `${sum.picked.id} (${sum.picked.reason}${sum.picked.lang ? ', Japanese' : ''})` : '-'}`);
+    if (sum.misfits) lines.push(`- storyboards that do not fit: ${list(sum.misfits)}`);
     if (sum.fetch) lines.push(`- fetch: ${sum.fetch.status}, ${sum.fetch.requests} requests`);
     lines.push(`- built: ${list(sum.built)}`, `- authorized: ${sum.authorized.join(', ') || '-'}`);
     if (sum.chibis) lines.push(`- chibis: ${sum.chibis.requests} requests, skeleton ${sum.chibis.skel ?? '-'}, done ${sum.chibis.done.join(', ') || '-'}, missing ${sum.chibis.missing.join(', ') || '-'}`);

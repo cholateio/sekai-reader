@@ -1,6 +1,8 @@
 import { h } from '../../render/dom';
 import { epName, eventById, eventShort, isMain, type EventInfo } from '../catalog';
 import { clearRecent, RECENT_KEEP, recentList, type RecentItem } from '../recent';
+import { t } from '../lang';
+import { langControl } from '../language';
 import { liteToggle } from '../lite';
 import { darkToggle } from '../theme';
 
@@ -53,7 +55,7 @@ function recentLinks(current?: RecentItem): HTMLElement[] {
     const ev = eventById.get(r.id);
     const ep = ev?.eps.find(x => x[0] === r.no);
     // Readers remember 「繪名5箱」, not event or episode titles; no progress figures (owner, 2026-11-07).
-    return navLink(`#read-${r.id}-${r.no}`, ev && ep ? `${eventShort(ev)} ${epName(ev, ep)}` : `${ev ? eventShort(ev) : `第 ${r.id} 期`} 第 ${r.no} 話`);
+    return navLink(`#read-${r.id}-${r.no}`, ev && ep ? `${eventShort(ev)} ${epName(ev, ep)}` : `${ev ? eventShort(ev) : t().eventNo(r.id)} ${t().epNo(r.no)}`);
   });
 }
 
@@ -85,7 +87,7 @@ const group = (name: keyof typeof ICONS, title: string, rows: HTMLElement[]): HT
  * Focus starts on 取消; Esc or a tap outside cancels; focus goes back to the button that opened it.
  */
 function confirmBox(question: string, action: string, onYes: () => void, opener: HTMLElement): void {
-  const no = h('button', { class: 'btn', type: 'button' }, '取消');
+  const no = h('button', { class: 'btn', type: 'button' }, t().cancel);
   const yes = h('button', { class: 'btn btn-strong', type: 'button' }, action);
   const scrim = h('div', { class: 'confirm-scrim' },
     h('div', { class: 'confirm', role: 'alertdialog', 'aria-modal': 'true', 'aria-label': question },
@@ -112,9 +114,9 @@ function confirmBox(question: string, action: string, onYes: () => void, opener:
  */
 function recentGroup(current?: RecentItem): HTMLElement[] {
   const rows = recentLinks(current);
-  const clear = rows.length ? h('button', { class: 'drawer-clear', type: 'button' }, '清空') : null;
-  const nodes = [h('hr', { class: 'drawer-sep' }), groupTitle('recent', '最近閱讀', clear), ...rows];
-  clear?.addEventListener('click', () => confirmBox('清空最近閱讀？', '清空', () => {
+  const clear = rows.length ? h('button', { class: 'drawer-clear', type: 'button' }, t().clear) : null;
+  const nodes = [h('hr', { class: 'drawer-sep' }), groupTitle('recent', t().recent, clear), ...rows];
+  clear?.addEventListener('click', () => confirmBox(t().clearAsk, t().clear, () => {
     clearRecent(current);
     for (const n of [...rows, clear]) n.remove();
   }, clear));
@@ -122,11 +124,11 @@ function recentGroup(current?: RecentItem): HTMLElement[] {
 }
 
 /** Other fan sites, opened in a new tab without sending this site as the referrer (owner, 2026-12-05). */
-const EXTERNAL: [string, string][] = [['https://sekai-archive.vercel.app/', '榜線工具']];
+const EXTERNAL: [string, () => string][] = [['https://sekai-archive.vercel.app/', () => t().rankTool]];
 
 function externalSection(): HTMLElement[] {
   return EXTERNAL.map(([href, label]) =>
-    h('a', { class: 'drawer-item', href, target: '_blank', rel: 'noopener noreferrer' }, h('span', {}, label), h('small', { 'aria-hidden': 'true' }, '↗')));
+    h('a', { class: 'drawer-item', href, target: '_blank', rel: 'noopener noreferrer' }, h('span', {}, label()), h('small', { 'aria-hidden': 'true' }, '↗')));
 }
 
 export interface HeaderOpts {
@@ -150,16 +152,16 @@ export interface HeaderOpts {
  */
 export function siteHeader(o: HeaderOpts = {}): HTMLElement[] {
   const scrim = h('div', { class: 'scrim', hidden: true });
-  const menu = h('button', { class: 'iconbtn menu', 'aria-label': '選單', 'aria-expanded': 'false', 'aria-controls': 'site-drawer' }, '☰');
+  const menu = h('button', { class: 'iconbtn menu', 'aria-label': t().menu, 'aria-expanded': 'false', 'aria-controls': 'site-drawer' }, '☰');
   const close = () => setOpen(false);
-  const drawer = h('nav', { class: 'drawer', id: 'site-drawer', 'aria-label': '選單', hidden: true },
+  const drawer = h('nav', { class: 'drawer', id: 'site-drawer', 'aria-label': t().menu, hidden: true },
     o.title ? h('div', { class: 'drawer-head' }, h('b', {}, o.title), o.sub ? h('span', {}, o.sub) : null) : null,
-    h('a', { class: 'drawer-item', 'data-go': 'library', href: '#library' }, '首頁'),
+    h('a', { class: 'drawer-item', 'data-go': 'library', href: '#library' }, t().home),
     o.items ?? [],
     // Each later group opens with a rule and its title (owner, 2026-12-06: 「最近閱讀」「設定」「外部連結」 stay).
     recentGroup(o.reading),
-    group('settings', '設定', [...(o.settings ?? []), darkToggle(), liteToggle()]),
-    group('external', '外部連結', externalSection()));
+    group('settings', t().settings, [...(o.settings ?? []), darkToggle(), liteToggle(), ...langControl()]),
+    group('external', t().external, externalSection()));
   const setOpen = (open: boolean) => {
     drawer.hidden = scrim.hidden = !open;
     menu.setAttribute('aria-expanded', String(open));
@@ -171,7 +173,7 @@ export function siteHeader(o: HeaderOpts = {}): HTMLElement[] {
   document.addEventListener('keydown', (e: KeyboardEvent) => { if (e.key === 'Escape') close(); }, { signal: pageSignal() });
   const header = h('header', { class: 'site-header' },
     h('div', { class: 'site-header-in' },
-      h('a', { class: 'brand', href: '#library' }, 'SEKAI 劇情閱讀器'),
+      h('a', { class: 'brand', href: '#library' }, t().site),
       h('span', { class: 'page-title' }, o.title ?? ''),
       menu),
     o.progress ? h('div', { class: 'progress', 'aria-hidden': 'true' }, h('i')) : null);
@@ -181,19 +183,19 @@ export function siteHeader(o: HeaderOpts = {}): HTMLElement[] {
 /** Copyright notice (owner, 2026-11-04; contact sentence removed 2026-11-07): no e-mail, no takedown promise.
  *  Moesekai asks to be credited (owner, 2026-12-23); its name only, as no page may carry a pjsk.moe URL. */
 export function siteFooter(): HTMLElement {
-  return h('footer', { class: 'site-footer' }, '本站為非官方粉絲專案，遊戲內容著作權屬 SEGA、Colorful Palette、Crypton。部分劇本與素材取自 Moesekai。');
+  return h('footer', { class: 'site-footer' }, t().footer);
 }
 
 /** The episode list a story's pages link back to: 「這期的話數列表」, or 「主線的話數列表」 for a main-story chapter. */
-export const listLabel = (e: EventInfo | undefined): string => (e && isMain(e) ? '主線的話數列表' : '這期的話數列表');
+export const listLabel = (e: EventInfo | undefined): string => (e && isMain(e) ? t().mainList : t().eventList);
 
-export function viewMissing(message: string, back?: string, backLabel = '這期的話數列表'): HTMLElement[] {
+export function viewMissing(message: string, back?: string, backLabel = t().eventList): HTMLElement[] {
   const items = back ? [navLink(back, backLabel)] : [];
   return [
     ...siteHeader({ items }),
     h('p', { class: 'empty' }, message),
     h('p', { class: 'missing-actions' },
-      back ? h('a', { class: 'btn', href: back }, `回到${backLabel}`) : null,
-      libraryLink('btn', '回到活動目錄')),
+      back ? h('a', { class: 'btn', href: back }, t().backTo(backLabel)) : null,
+      libraryLink('btn', t().backToLibrary)),
   ];
 }

@@ -1,4 +1,5 @@
 import { h } from '../render/dom';
+import { t } from './lang';
 import { prefs } from './storage';
 
 // Comic text size (owner 2026-12-06, reversing the fixed 14px of 2026-11-02): 小 13 / 中 14 / 大 16 px. Every comic
@@ -7,7 +8,6 @@ import { prefs } from './storage';
 // bubbles ran to four lines or more.
 export type TextSize = 's' | 'm' | 'l';
 export const TEXT_PX: Record<TextSize, number> = { s: 13, m: 14, l: 16 };
-const LABEL: Record<TextSize, string> = { s: '小', m: '中', l: '大' };
 
 // This session's choice, so the control still works when storage is blocked (writes are best-effort).
 let chosen: TextSize | null = null;
@@ -29,8 +29,8 @@ export function textSizeControl(onChange: (s: TextSize) => void): HTMLElement {
       btns.forEach((b, i) => b.setAttribute('aria-pressed', String(order[i] === s)));
       onChange(s);
     },
-  }, LABEL[s]));
-  return h('div', { class: 'drawer-item seg', role: 'group', 'aria-label': '漫畫字級' }, h('span', {}, '字級'), h('span', { class: 'seg-btns' }, btns));
+  }, t().sizes[s]));
+  return h('div', { class: 'drawer-item seg', role: 'group', 'aria-label': t().textSizeLabel }, h('span', {}, t().textSize), h('span', { class: 'seg-btns' }, btns));
 }
 
 /** Tests only: forget this session's choice. */

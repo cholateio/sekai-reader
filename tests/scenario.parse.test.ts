@@ -36,3 +36,18 @@ test('scenes 順序、時段、before', () =>
     { text: '幾天後', time: '夜晚', bg: 'bg_test_b', sekai: false, before: 7 },
   ]));
 test('不是劇本檔時丟錯', () => expect(() => parseScenario({} as RawScenario)).toThrow());
+
+// Japanese trial (2026-12-26): the same structure read with the JP words; text here is made up.
+test('日文劇本：訊息後綴、全員與場景標籤用日文', () => {
+  const jp: RawScenario = {
+    m_Name: 'synthetic_jp', FirstBackground: 'bg_test_a',
+    TalkData: [{ WindowDisplayName: 'さくらのメッセージ', Body: 'いまどこ？' }, { WindowDisplayName: 'みんな', Body: 'おー！' }, { WindowDisplayName: '眾人', Body: 'えっ' }],
+    SpecialEffectData: [{ EffectType: 8, StringVal: 'ほうかご' }, { EffectType: 14 }, { EffectType: 20 }],
+    Snippets: [{ Action: 6, ReferenceIndex: 0 }, { Action: 6, ReferenceIndex: 1 }, { Action: 1, ReferenceIndex: 0 },
+      { Action: 1, ReferenceIndex: 1 }, { Action: 6, ReferenceIndex: 2 }, { Action: 1, ReferenceIndex: 2 }],
+  };
+  const ep = parseScenario(jp, null, 'jp');
+  expect(ep.lines.map(l => [l.who, l.phone, l.group])).toEqual([['さくら', true, false], ['みんな', false, true], ['眾人', false, false]]);
+  expect(ep.scenes.map(s => [s.text, s.time, s.sekai])).toEqual([['ほうかご', '夜', false], ['「セカイ」', null, true]]);
+  expect(parseScenario(jp).lines[1].group).toBe(false);
+});

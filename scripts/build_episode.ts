@@ -1,10 +1,13 @@
-// Usage: npm run build:episode <sid>
+// Usage: npm run build:episode <sid> [--lang jp]
+// --lang jp: reads assets/raw/jp/{sid}.asset and writes episodes/jp/{sid}.json; its backgrounds and character images
+// are the shared ones.
 // Reads assets/raw/{sid}.asset (+ raw bg/sd images) and writes reader-ready files into assets/public/ (Vite publicDir).
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import sharp from 'sharp';
-import { episodeOf, loadChibis } from './episode_json';
+import { episodePath, loadChibis, publishedEpisode, rawPath } from './episode_json';
 import { writeManifest } from './manifest';
+import type { Lang } from '../src/scenario/parse';
 
 const RAW = 'assets/raw';
 const PUB = 'assets/public';
@@ -13,13 +16,22 @@ const BG_QUALITY = 82;
 
 async function main(): Promise<number> {
   const sid = process.argv[2];
-  if (!sid || !/^[a-z0-9_]+$/.test(sid)) { console.error('usage: build_episode <sid>'); return 2; }
-  const src = join(RAW, `${sid}.asset`);
+  const rest = process.argv.slice(3).join(' ');
+  if (!sid || !/^[a-z0-9_]+$/.test(sid) || (rest !== '' && rest !== '--lang jp')) { console.error('usage: build_episode <sid> [--lang jp]'); return 2; }
+  const lang: Lang = rest === '--lang jp' ? 'jp' : 'tc';
+  const other: Lang = lang === 'jp' ? 'tc' : 'jp';
+  const src = rawPath(RAW, sid, lang), dest = episodePath(PUB, sid, lang);
   if (!existsSync(src)) { console.error(`missing ${src}`); return 1; }
-  for (const d of ['episodes', 'bg', 'sd']) mkdirSync(join(PUB, d), { recursive: true });
+  for (const d of [dirname(dest), join(PUB, 'bg'), join(PUB, 'sd')]) mkdirSync(d, { recursive: true });
 
-  const ep = episodeOf(readFileSync(src, 'utf8'), loadChibis());
-  writeFileSync(join(PUB, 'episodes', `${sid}.json`), JSON.stringify(ep));
+  const chibis = loadChibis();
+  const ep = publishedEpisode(RAW, sid, chibis, lang);
+  if (ep.names === null) console.log(`episode ${sid}: speaker labels do not map onto the ${other} script`);
+  // The one built earlier gains this script's speaker labels. Only a published file is rewritten, never created:
+  // the other language has its own close time.
+  const twin = episodePath(PUB, sid, other);
+  if (existsSync(twin) && existsSync(rawPath(RAW, sid, other))) writeFileSync(twin, JSON.stringify(publishedEpisode(RAW, sid, chibis, other)));
+  writeFileSync(dest, JSON.stringify(ep));
   console.log(`episode ${sid}: ${ep.lines.length} lines, ${ep.scenes.length} scenes, ${ep.lines.filter(l => l.chibi).length} with a chibi`);
 
   const needed = new Set<string>();
@@ -43,7 +55,7 @@ async function main(): Promise<number> {
   }
 
   const manifest = writeManifest(PUB);
-  console.log(`manifest: episodes=${manifest.episodes.join(',')} bg=${manifest.bg.join(',')} sd=${manifest.sd.join(',')} banners=${manifest.banners.length}`);
+  console.log(`manifest: episodes=${manifest.episodes.join(',')} jp=${manifest.jp?.length ?? 0} bg=${manifest.bg.join(',')} sd=${manifest.sd.join(',')} banners=${manifest.banners.length}`);
 
   if (missing.length) { console.error(`missing backgrounds: ${missing.join(', ')}`); return 1; }
   return 0;

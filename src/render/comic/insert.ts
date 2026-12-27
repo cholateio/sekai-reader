@@ -1,3 +1,4 @@
+import { t } from '../../app/lang';
 import type { Line } from '../../scenario/types';
 import { isThought, stripParen } from '../../scenario/text';
 import { h } from '../dom';
@@ -12,6 +13,9 @@ const BY_SPEAKER: Record<string, DocKind> = {
   粉絲信: 'letter', 審查結果通知書: 'letter', 小卡片: 'letter',
   廣播: 'broadcast', 主播: 'broadcast', 主持人: 'broadcast', 節目主持人: 'broadcast', 校園新聞: 'broadcast',
   DVD的字幕: 'broadcast', 電視中的愛莉: 'broadcast',
+  // Japanese scripts (spec 2026-12-26): plain counterparts of the labels above.
+  コメント: 'comments', SNS: 'comments', チャット: 'comments', メッセージ: 'message', メール: 'message',
+  ファンレター: 'letter', アナウンス: 'broadcast', アナウンサー: 'broadcast', 司会: 'broadcast', 司会者: 'broadcast', ラジオ: 'broadcast',
 };
 
 export const docKind = (x: Line): DocKind => (x.phone ? 'message' : BY_SPEAKER[x.who] ?? 'paper');
@@ -43,8 +47,8 @@ const unquoted = (s: string) => {
 };
 
 function header(x: Line, kind: DocKind): string {
-  if (kind === 'message') return x.phone ? `${x.who} 的訊息` : x.who;
-  if (kind === 'paper') return `${x.who || '旁白'} 唸出的內容`;
+  if (kind === 'message') return x.phone ? t().messageOf(x.who) : x.who;
+  if (kind === 'paper') return t().readBy(x.who);
   return x.who;
 }
 

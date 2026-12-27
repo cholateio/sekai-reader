@@ -6,9 +6,23 @@ import { validateStoryboard } from './validate';
 export function resolveStoryboard(input: unknown, ep: Episode): Storyboard {
   if (input === null || input === undefined) return autoBoard(ep);
   const res = validateStoryboard(input, ep);
-  if (res.ok) return res.board;
+  if (res.ok) return inNamesOf(res.board, ep) ?? autoBoard(ep);
   console.warn(`storyboard for ${ep.sid} rejected, using rules`, res.errors);
   return autoBoard(ep);
+}
+
+/** The board with its `cast` in this episode's speaker labels: it may have been written from the same episode in
+ *  the other language (Episode.names). Null when it names a cast that cannot be put into this language. A name that
+ *  is a speaker label in neither script stays as written: committed boards older than the pipeline's cast gate
+ *  (director.ts castErrors) carry a few, and they must keep rendering as they do today. */
+function inNamesOf(board: Storyboard, ep: Episode): Storyboard | null {
+  const names = ep.names;
+  if (names === undefined) return board;
+  const own = new Set(ep.lines.map(l => l.who));
+  const foreign = (n: string) => !own.has(n) && (names === null || Object.hasOwn(names, n));
+  if (!board.panels.some(p => p.cast?.some(foreign))) return board;
+  if (names === null) return null;
+  return { ...board, panels: board.panels.map(p => (p.cast ? { ...p, cast: p.cast.map(n => (foreign(n) ? names[n] : n)) } : p)) };
 }
 
 const SID = /^[a-z0-9_]+$/;

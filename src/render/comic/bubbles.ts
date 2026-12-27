@@ -47,7 +47,23 @@ export function bubble(line: Line, side: Side, shape: BubbleShape, extra = '', t
   return h('div', {
     class: `bb bb-${shape} ${side}${extra}`, 'data-r': line.r, 'data-seed': line.r,
     'data-tail': TAILLESS.has(shape) ? 'none' : side, 'data-who': aimAt ? speakerKey(aimAt) : null,
-  }, svg, h('span', { class: 'bt' }, text));
+  }, svg, phrased(line, text) ?? h('span', { class: 'bt' }, text));
+}
+
+/** The text with a break opportunity at each phrase start and nowhere else (.bt.ph in comic.css). `text` is the
+ *  body or a part of it (quote marks or thought parens dropped); anything else is left to wrap as usual. */
+function phrased(line: Line, text: string): HTMLElement | null {
+  const at = line.br?.length ? line.body.indexOf(text) : -1;
+  if (at < 0) return null;
+  const kids: (string | HTMLElement)[] = [];
+  let from = 0;
+  for (const o of line.br!) {
+    const cut = o - at;
+    if (cut <= from || cut >= text.length) continue;
+    kids.push(text.slice(from, cut), h('wbr'));
+    from = cut;
+  }
+  return h('span', { class: 'bt ph' }, kids, text.slice(from));
 }
 
 export interface FitOpts { stroke?: string; roundRadius?: number }

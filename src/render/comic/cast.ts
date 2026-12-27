@@ -11,7 +11,13 @@ export interface Member {
 }
 export interface Speakers { figures: Member[]; named: string[] }
 
-export const splitSpeaker = (who: string): string[] => who.split('、').map(s => s.trim()).filter(Boolean);
+/** TC scripts join speakers with 「、」. Japanese ones use 「・」, which one name may also contain, so that split
+ *  counts only when every part is a main character. */
+export const splitSpeaker = (who: string): string[] => {
+  const parts = (sep: string) => who.split(sep).map(s => s.trim()).filter(Boolean);
+  const dotted = parts('・');
+  return dotted.length > 1 && dotted.every(n => resolveCharacter(n)) ? dotted : parts('、');
+};
 
 export interface Cast {
   speakers(line: Line): Speakers;

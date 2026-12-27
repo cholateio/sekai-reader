@@ -146,6 +146,19 @@ test('揭曉格同一人連續的框也只有最後一個畫尾巴', () => {
   const pn = renderComic(e, b, art, opts).querySelector('.pn')!;
   expect([a.r, b2.r].map(r => pn.querySelector<HTMLElement>(`[data-r="${r}"]`)!.dataset.tail)).toEqual(['none', 'c']);
 });
+test('揭曉格的大字認得「」，沒有時才用『』', () => {
+  const big = (body: string) => {
+    const e = syntheticEpisode();
+    e.lines[0].body = body;
+    const b = syntheticBoard();
+    b.panels = [{ t: 'reveal', l: [e.lines[0].r], big: 'quote' }, { t: 'talk', l: e.lines.slice(1).map(l => l.r) }];
+    return renderComic(e, b, art, opts).querySelector('.pn.reveal .bigtxt')?.textContent ?? null;
+  };
+  expect(big('那就是「星空」。')).toBe('星空');
+  expect(big('それが『ほしぞら』だよ。')).toBe('ほしぞら');
+  expect(big('「外『內』外」')).toBe('外『內』外');
+  expect(big('沒有引號')).toBeNull();
+});
 test('三人同格維持場景側別', () => {
   const e = syntheticEpisode();
   const [a, b2, c] = e.lines.slice(0, 3);

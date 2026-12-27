@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import type { Lang } from '../../src/scenario/parse';
 
 /** missing = the mirror has no script for it yet (404); rechecked like jp (see recheckDue). */
 export type AssetStatus = 'pending' | 'jp' | 'missing' | 'done' | 'error';
@@ -6,12 +7,18 @@ export type AssetStatus = 'pending' | 'jp' | 'missing' | 'done' | 'error';
 export type EpStatus = 'none' | 'manual' | 'batch' | 'done' | 'fallback';
 /** err: why the director's last output was rejected (validator messages: codes and numbers, never dialogue). */
 export interface EpState { s: EpStatus; tries: number; err?: string }
-export interface EventState {
+/** How far the scripts of one event in one language are. */
+export interface FetchState {
   kind: 'old' | 'new'; assets: AssetStatus; assetsAt?: string; failures: number; lastError?: string;
   /** Last recheck of a jp or missing event. */
   jpCheckedAt?: string;
   /** Set when a fetch ran out of budget; the queue resumes it next hour whatever BACKFILL says. */
   partialAt?: string;
+}
+/** Japanese scripts of an event (spec 2026-12-26). eps: storyboard states, held here only until the TC index lists
+ *  the event; syncIndex then moves them to its EventState, so an episode has exactly one storyboard state. */
+export interface JpState extends FetchState { eps?: Record<string, EpState> }
+export interface EventState extends FetchState {
   /** Home banner (spec 2026-11-07): done = fetched; missing = 404, never asked again. Unset = not tried yet. */
   banner?: 'done' | 'missing';
   /** UTC day a running event's banner last got a 404: retried the next day, not recorded missing (2026-12-06). */
@@ -23,6 +30,8 @@ export interface EventState {
 export interface BatchState { id: string; day: string; eventId?: number; sids: string[]; estUsd: number; adopted?: boolean; promptVersion?: string }
 export interface PipelineState {
   version: 1; seededAt: string; spend: Record<string, number>; events: Record<string, EventState>;
+  /** Japanese scripts by event id; absent until the lane is switched on (JAPANESE=on). */
+  jp?: Record<string, JpState>;
   batches: BatchState[];
   /** batch id -> creation day, kept 35 days so reconcile never adopts a batch twice. */
   knownBatches: Record<string, string>;
@@ -64,7 +73,7 @@ export interface IndexEvent {
 }
 /** mains: the units' main-story chapters (spec 2026-12-06), same row shape; the official guideline allows posting
  *  main stories, so they have no close time to wait for. Membership in this list decides that, not a row field. */
-export interface IndexFile { events: IndexEvent[]; mains?: IndexEvent[]; built: string }
+export interface IndexFile { events: IndexEvent[]; mains?: IndexEvent[]; built: string; server?: Lang }
 
 /** Main-story chapters whose id no event uses (an id in both lists is ambiguous and stays an event). */
 export function mainsOf(index: IndexFile): IndexEvent[] {
@@ -107,11 +116,39 @@ export function syncIndex(s: PipelineState, index: IndexFile, _now: Date): numbe
   const added: number[] = [];
   for (const e of [...index.events, ...mainsOf(index)]) {
     if (s.events[String(e.id)]) continue;
-    s.events[String(e.id)] = newEvent(e, 'new', new Set());
+    const st = s.events[String(e.id)] = newEvent(e, 'new', new Set());
+    const jp = s.jp?.[String(e.id)];
+    if (jp?.eps) {
+      for (const sid of Object.keys(st.eps)) if (jp.eps[sid]) st.eps[sid] = jp.eps[sid];
+      delete jp.eps;
+    }
     added.push(e.id);
   }
   return added;
 }
+
+/** Events and main-story chapters of the JP index the state does not know yet; run after syncIndex. An event the
+ *  TC server has not listed is `new` and keeps its storyboard states here. */
+export function syncJp(s: PipelineState, jp: IndexFile): number[] {
+  const all = s.jp ??= {};
+  const added: number[] = [];
+  for (const e of [...jp.events, ...mainsOf(jp)]) {
+    const id = String(e.id);
+    if (all[id]) continue;
+    const { eps, ...fetch } = newEvent(e, s.events[id] ? 'old' : 'new', new Set());
+    all[id] = s.events[id] ? fetch : { ...fetch, eps };
+    added.push(e.id);
+  }
+  return added;
+}
+
+/** Storyboard states of an event, wherever they are held (see JpState). */
+const epsOf = (s: PipelineState, id: number): Record<string, EpState> | undefined =>
+  s.events[String(id)]?.eps ?? s.jp?.[String(id)]?.eps;
+
+/** Every storyboard state table, for lookups by episode id. */
+export const allEps = (s: PipelineState): Record<string, EpState>[] =>
+  [...Object.values(s.events).map(e => e.eps), ...Object.values(s.jp ?? {}).flatMap(e => (e.eps ? [e.eps] : []))];
 
 /** Index events newest first (date, then id). */
 const byNewest = (index: IndexFile) =>
@@ -134,7 +171,7 @@ export function isClosed(e: IndexEvent, now: Date): boolean {
 export const RECHECK_DAILY_DAYS = 7;
 export const RECHECK_WEEKLY_GAP_DAYS = 7;
 const dayNo = (iso: string) => Math.floor(Date.parse(iso.slice(0, 10)) / 86400e3);
-function recheckDue(ev: IndexEvent, st: EventState, now: Date): boolean {
+function recheckDue(ev: IndexEvent, st: FetchState, now: Date): boolean {
   if (!st.jpCheckedAt) return true;
   const today = dayNo(dayOf(now));
   const since = today - dayNo(st.jpCheckedAt);
@@ -149,41 +186,51 @@ function eligible(index: IndexFile, now: Date): IndexEvent[] {
   return [...byNewest(index).filter(e => isClosed(e, now)), ...mainsOf(index)];
 }
 
-type Pick = { id: number; reason: 'forced' | 'new' | 'resume' | 'jp-recheck' | 'backfill' };
+/** lang is present only for a Japanese fetch. */
+type Pick = { id: number; reason: 'forced' | 'new' | 'resume' | 'jp-recheck' | 'backfill'; lang?: 'jp' };
+type Row = { ev: IndexEvent; id: number; st: FetchState; lang?: 'jp' };
 
-/** The queue's rules over one list: new, then a partial fetch to resume, then a due recheck, then backfill. */
-function pickFrom(s: PipelineState, rows: IndexEvent[], o: { backfill: boolean; now: Date }): Pick | null {
-  const ordered = rows.map(e => ({ ev: e, id: e.id, st: s.events[String(e.id)] })).filter(x => x.st);
-  const fresh = (st: EventState) => st.assets === 'pending' && st.failures < MAX_FAILURES;
-  const pick = ordered.find(x => x.st.kind === 'new' && fresh(x.st));
-  if (pick) return { id: pick.id, reason: 'new' };
-  const resume = ordered.find(x => x.st.partialAt && fresh(x.st));
-  if (resume) return { id: resume.id, reason: 'resume' };
-  const jp = ordered.find(x => (x.st.assets === 'jp' || x.st.assets === 'missing') && recheckDue(x.ev, x.st, o.now));
-  if (jp) return { id: jp.id, reason: 'jp-recheck' };
-  if (!o.backfill) return null;
-  const old = ordered.find(x => x.st.kind === 'old' && fresh(x.st));
-  return old ? { id: old.id, reason: 'backfill' } : null;
+const rowsOf = (states: Record<string, FetchState>, rows: IndexEvent[], lang?: 'jp'): Row[] =>
+  rows.map(e => ({ ev: e, id: e.id, st: states[String(e.id)], ...(lang ? { lang } : {}) })).filter(x => x.st);
+
+/** The queue's rules over one list, TC rows first: new, then a partial fetch to resume, then a due recheck, then
+ *  backfill (BACKFILL gates the TC one only: filling in the Japanese scripts is what JAPANESE=on asks for). */
+function pickFrom(ordered: Row[], o: { backfill: boolean; now: Date }): Pick | null {
+  const fresh = (st: FetchState) => st.assets === 'pending' && st.failures < MAX_FAILURES;
+  const as = (x: Row | undefined, reason: Pick['reason']): Pick | null =>
+    x ? { id: x.id, reason, ...(x.lang ? { lang: x.lang } : {}) } : null;
+  return as(ordered.find(x => x.st.kind === 'new' && fresh(x.st)), 'new')
+    ?? as(ordered.find(x => x.st.partialAt && fresh(x.st)), 'resume')
+    ?? as(ordered.find(x => (x.st.assets === 'jp' || x.st.assets === 'missing') && recheckDue(x.ev, x.st, o.now)), 'jp-recheck')
+    ?? as(ordered.find(x => (x.lang || o.backfill) && x.st.kind === 'old' && fresh(x.st)), 'backfill');
 }
 
 /** Only events that have closed are eligible, whatever the reason (forced included); main-story chapters always are.
  *  Events are picked first under every rule; a main-story chapter only when no closed event has a fetch due this run
- *  (spec 2026-12-06, AGENTS.md). */
+ *  (spec 2026-12-06, AGENTS.md). jp: the JP server's index while the Japanese lane is on; each language is judged
+ *  by its own index's close times. A forced id means its TC script when that can be fetched, else the Japanese one. */
 export function pickEvent(
-  s: PipelineState, index: IndexFile, o: { backfill: boolean; now: Date; forced?: number },
+  s: PipelineState, index: IndexFile, o: { backfill: boolean; now: Date; forced?: number; jp?: IndexFile | null },
 ): Pick | null {
+  const jpStates = s.jp ?? {};
   if (o.forced !== undefined) {
     const e = s.events[String(o.forced)];
     const ev = eligible(index, o.now).find(x => x.id === o.forced);
-    return e && ev && e.assets !== 'done' ? { id: o.forced, reason: 'forced' } : null;
+    if (e && ev && e.assets !== 'done') return { id: o.forced, reason: 'forced' };
+    const j = jpStates[String(o.forced)];
+    return j && j.assets !== 'done' && o.jp && eligible(o.jp, o.now).some(x => x.id === o.forced)
+      ? { id: o.forced, reason: 'forced', lang: 'jp' } : null;
   }
-  return pickFrom(s, byNewest(index).filter(e => isClosed(e, o.now)), o) ?? pickFrom(s, mainsOf(index), o);
+  const closed = (i: IndexFile) => byNewest(i).filter(e => isClosed(e, o.now));
+  const both = (rows: (i: IndexFile) => IndexEvent[]) =>
+    [...rowsOf(s.events, rows(index)), ...(o.jp ? rowsOf(jpStates, rows(o.jp), 'jp') : [])];
+  return pickFrom(both(closed), o) ?? pickFrom(both(mainsOf), o);
 }
 
 /** Callers pass done/partial only after every fetched episode built; a build failure is passed as error.
  *  sids: episodes built this run; a missing result deploys only when some were (a first-script 404 builds none). */
-export function recordFetch(s: PipelineState, id: number, r: { status: FetchStatus; error?: string; sids?: string[] }, now: Date): void {
-  const e = s.events[String(id)];
+export function recordFetch(s: PipelineState, id: number, r: { status: FetchStatus; error?: string; sids?: string[] }, now: Date, lang: Lang = 'tc'): void {
+  const e: FetchState | undefined = lang === 'jp' ? s.jp?.[String(id)] : s.events[String(id)];
   if (!e) throw new Error(`unknown event ${id}`);
   switch (r.status) {
     case 'done':
@@ -192,7 +239,8 @@ export function recordFetch(s: PipelineState, id: number, r: { status: FetchStat
       e.failures = 0;
       delete e.lastError;
       delete e.partialAt;
-      if (e.kind === 'new') for (const ep of Object.values(e.eps)) if (ep.s === 'manual') ep.s = 'none';
+      // Whichever language arrives first asks for the storyboards of an event that is new to the pipeline.
+      if ((s.events[String(id)] ?? e).kind === 'new') for (const ep of Object.values(epsOf(s, id) ?? {})) if (ep.s === 'manual') ep.s = 'none';
       s.pendingDeploy = true;
       break;
     case 'partial':
@@ -225,33 +273,39 @@ export function recordFetch(s: PipelineState, id: number, r: { status: FetchStat
  * whose assets are done and never touches fallbacks.
  */
 export function authorizeDirect(s: PipelineState, index: IndexFile, o: { eventIds?: number[]; newest?: number }): number[] {
-  const hasManual = (e: EventState) => Object.values(e.eps).some(ep => ep.s === 'manual');
+  const hasManual = (eps: Record<string, EpState>) => Object.values(eps).some(ep => ep.s === 'manual');
   const targets = new Set<number>();
   for (const id of o.eventIds ?? []) {
-    const e = s.events[String(id)];
-    if (!e) continue;
+    const eps = epsOf(s, id);
+    if (!eps) continue;
     let touched = false;
-    for (const ep of Object.values(e.eps)) if (ep.s === 'fallback') { ep.s = 'none'; ep.tries = 0; touched = true; }
-    if (touched || hasManual(e)) targets.add(id);
+    for (const ep of Object.values(eps)) if (ep.s === 'fallback') { ep.s = 'none'; ep.tries = 0; touched = true; }
+    if (touched || hasManual(eps)) targets.add(id);
   }
   if (o.newest && o.newest > 0) {
     const old = byNewest(index).filter(e => {
       const st = s.events[String(e.id)];
-      return st && st.kind === 'old' && st.assets === 'done' && hasManual(st) && !targets.has(e.id);
+      return st && st.kind === 'old' && st.assets === 'done' && hasManual(st.eps) && !targets.has(e.id);
     });
     for (const e of old.slice(0, o.newest)) targets.add(e.id);
   }
-  for (const id of targets) for (const ep of Object.values(s.events[String(id)].eps)) if (ep.s === 'manual') ep.s = 'none';
+  for (const id of targets) for (const ep of Object.values(epsOf(s, id)!)) if (ep.s === 'manual') ep.s = 'none';
   return [...targets];
 }
 
-
-export function dueEpisodes(s: PipelineState, index: IndexFile): { eventId: number; sid: string }[] {
-  const out: { eventId: number; sid: string }[] = [];
-  for (const e of [...byNewest(index), ...mainsOf(index)]) {
-    const st = s.events[String(e.id)];
-    if (!st || st.assets !== 'done') continue;
-    for (const [, , sid] of [...e.eps].sort((a, b) => a[0] - b[0])) if (st.eps[sid]?.s === 'none') out.push({ eventId: e.id, sid });
+/** Episodes waiting for a storyboard, with the script to write it from: the TC one when it is here, else the
+ *  Japanese one (jp: the JP index, while the lane is on; lang marks
+ *  those). One board serves both languages. */
+export function dueEpisodes(s: PipelineState, index: IndexFile, jp?: IndexFile | null): { eventId: number; sid: string; lang?: 'jp' }[] {
+  const out: { eventId: number; sid: string; lang?: 'jp' }[] = [];
+  const seen = new Set<number>();
+  for (const e of [...byNewest(index), ...mainsOf(index), ...(jp ? [...byNewest(jp), ...mainsOf(jp)] : [])]) {
+    if (seen.has(e.id)) continue;
+    seen.add(e.id);
+    const lang: Lang | null = s.events[String(e.id)]?.assets === 'done' ? 'tc' : jp && s.jp?.[String(e.id)]?.assets === 'done' ? 'jp' : null;
+    const eps = epsOf(s, e.id);
+    if (!lang || !eps) continue;
+    for (const [, , sid] of [...e.eps].sort((a, b) => a[0] - b[0])) if (eps[sid]?.s === 'none') out.push({ eventId: e.id, sid, ...(lang === 'jp' ? { lang } : {}) });
   }
   return out;
 }

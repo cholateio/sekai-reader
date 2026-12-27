@@ -28,15 +28,24 @@ export interface Line {
   shake: boolean;
   /** Spine chibi of the single speaker in the costume worn at this line (data/chibi-index.json); absent when none. */
   chibi?: string;
+  /** Japanese episodes only: offsets into `body` where a phrase starts (scripts/episode_json.ts); the bubble text
+   *  wraps only there. */
+  br?: number[];
 }
 
 export interface Scene {
   text: string;
-  time: '傍晚' | '夜晚' | null;
+  /** Evening or night, worded in the script's language (parse.ts WORDS). */
+  time: string | null;
   bg: string | null;
   sekai: boolean;
   /** Number of lines that precede this caption in reading order. */
   before: number;
 }
 
-export interface Episode { sid: string; firstBg: string | null; lines: Line[]; scenes: Scene[] }
+export interface Episode {
+  sid: string; firstBg: string | null; lines: Line[]; scenes: Scene[];
+  /** Set once the same episode exists in the other language (spec 2026-12-26): that script's speaker labels ->
+   *  this one's, for the `cast` of the storyboard both share. Null when the labels do not map one to one. */
+  names?: Record<string, string> | null;
+}

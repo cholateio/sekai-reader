@@ -7,6 +7,7 @@ import type { UnitFlavor } from '../../render/comic/flavor';
 import { h } from '../../render/dom';
 import type { Episode } from '../../scenario/types';
 import type { Storyboard } from '../../storyboard/types';
+import { t } from '../lang';
 import type { Manifest } from '../load';
 import { prefs } from '../storage';
 import { TEXT_PX, textSize, textSizeControl } from '../textsize';
@@ -54,14 +55,14 @@ export function viewReader(ep: Episode, board: Storyboard, ctx: ReaderCtx): HTML
     { bgUrl: id => (bg.has(id) ? `/bg/${id}.webp` : null), unit: ctx.unit ?? null, signal: pageSignal() });
 
   const bwBtn = h('button', {
-    class: 'drawer-item toggle', 'aria-pressed': String(prefs.get('bw', false)), 'aria-label': '黑白',
+    class: 'drawer-item toggle', 'aria-pressed': String(prefs.get('bw', false)), 'aria-label': t().bw,
     onclick: () => {
       const v = !prefs.get('bw', false);
       prefs.set('bw', v);
       bwBtn.setAttribute('aria-pressed', String(v));
       applyPrefs();
     },
-  }, h('span', {}, '黑白'), h('i', { class: 'switch', 'aria-hidden': 'true' }));
+  }, h('span', {}, t().bw), h('i', { class: 'switch', 'aria-hidden': 'true' }));
   // A new size reflows the comic: keep the line at the top of the screen where it was (the page grows or shrinks
   // above it otherwise), and redraw the outlines, whose width watcher does not see a change of height.
   const sizeCtl = textSizeControl(() => {
@@ -72,7 +73,7 @@ export function viewReader(ep: Episode, board: Storyboard, ctx: ReaderCtx): HTML
     refitComic(body);
     if (anchor && before !== undefined) window.scrollBy(0, anchor.getBoundingClientRect().top - before);
   });
-  const list = ctx.main ? '主線的話數列表' : '這期的話數列表';
+  const list = ctx.main ? t().mainList : t().eventList;
   const header = siteHeader({
     title: ctx.title, sub: ctx.sub, progress: true, reading: ctx.current,
     items: [navLink(ctx.back, list)],
@@ -81,15 +82,15 @@ export function viewReader(ep: Episode, board: Storyboard, ctx: ReaderCtx): HTML
 
   // End of the episode: a 「完」 mark, then the next episode as one full-width row (or why there is none).
   const n = ctx.next;
-  const nextRow = !n ? h('p', { class: 'end-last' }, ctx.main ? '這段主線讀完了' : '這期活動讀完了')
+  const nextRow = !n ? h('p', { class: 'end-last' }, ctx.main ? t().mainDone : t().eventDone)
     : h(n.href ? 'a' : 'div', { class: n.href ? 'end-next' : 'end-next na', href: n.href },
-      h('small', {}, `下一話 · ${n.name ?? `第 ${n.no} 話`}${n.href ? '' : ' · 尚未提供'}`),
+      h('small', {}, `${t().nextEp(n.name ?? t().epNo(n.no))}${n.href ? '' : ` · ${t().notYetTag}`}`),
       h('span', { class: 'end-title' }, n.title),
       n.href ? h('i', { class: 'end-arrow', 'aria-hidden': 'true' }, '→') : null);
-  const end = h('nav', { class: 'end', 'aria-label': '這話結束' },
-    h('p', { class: 'end-mark' }, `${ctx.name ?? /^第 \d+ 話/.exec(ctx.title)?.[0] ?? '本話'} 完`),
+  const end = h('nav', { class: 'end', 'aria-label': t().epEnd },
+    h('p', { class: 'end-mark' }, t().endMark(ctx.name ?? /^第 ?\d+ ?話/.exec(ctx.title)?.[0] ?? t().thisEp)),
     nextRow,
-    h('a', { class: 'end-back', href: ctx.back }, `回到${list}`));
+    h('a', { class: 'end-back', href: ctx.back }, t().backTo(list)));
 
   return [...header, body, end];
 }

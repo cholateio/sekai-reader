@@ -1,5 +1,6 @@
 import { h } from '../../render/dom';
-import { bannerOf, BUILT, EVENTS, eventLabel, isMain, MAINS, UNIT_SHORT, UNITS, unitOf, type EventInfo } from '../catalog';
+import { bannerOf, BUILT, EVENTS, eventLabel, isMain, MAINS, UNITS, unitOf, unitShort, type EventInfo } from '../catalog';
+import { t } from '../lang';
 import { EMPTY_QUERY, filterEvents, isFiltered, toHash, type LibraryQuery } from '../filter';
 import { favIds } from '../favs';
 import { bannerUrl, isReadable, type Manifest } from '../load';
@@ -26,7 +27,7 @@ type Tab = 'library' | 'main' | 'fav';
 function tabs(current: Tab): HTMLElement {
   const tab = (k: Tab, label: string) =>
     h('a', { class: 'tab', href: `#${k}`, 'aria-current': k === current ? 'page' : null }, label);
-  return h('nav', { class: 'tabs', 'aria-label': '目錄' }, tab('library', '活動'), tab('main', '主線'), tab('fav', '收藏'));
+  return h('nav', { class: 'tabs', 'aria-label': t().tabsLabel }, tab('library', t().tabEvents), tab('main', t().tabMains), tab('fav', t().favs));
 }
 
 /**
@@ -41,7 +42,7 @@ function storyRows(rows: EventInfo[], manifest: Manifest, meta: (e: EventInfo) =
     h('span', { class: 'main' },
       h('span', { class: 'nm' }, e.name),
       h('span', { class: 'meta' }, meta(e))),
-    na ? h('span', { class: 'na-tag' }, '尚未提供') : null,
+    na ? h('span', { class: 'na-tag' }, t().notYetTag) : null,
     h('span', { class: 'num' }, num(e)));
   const na = (e: EventInfo) => !isReadable(manifest, e);
   if (later === 'keep') return rows.map(e => row(e, na(e)));
@@ -55,15 +56,15 @@ export function viewMains(manifest: Manifest): HTMLElement[] {
   return [
     ...siteHeader(),
     tabs('main'),
-    h('p', { class: 'sub lib-sub' }, `台服主線劇情 · ${MAINS.length} 段 · ${total} 話`),
+    h('p', { class: 'sub lib-sub' }, t().mainsSub(MAINS.length, total)),
     h('div', { class: 'list mains' }, MAINS.length
       ? storyRows(MAINS, manifest, mainMeta, () => null, 'last')
-      : [h('p', { class: 'empty' }, '主線劇情尚未提供。')]),
+      : [h('p', { class: 'empty' }, t().mainsNotYet)]),
     siteFooter(),
   ];
 }
 
-const mainMeta = (e: EventInfo): HTMLElement[] => [h('span', {}, `${e.eps.length} 話`)];
+const mainMeta = (e: EventInfo): HTMLElement[] => [h('span', {}, t().epCount(e.eps.length))];
 
 /** The 收藏 tab: favourite events (newest first, as in the event list), then favourite main-story chapters. */
 export function viewFavs(manifest: Manifest): HTMLElement[] {
@@ -72,11 +73,11 @@ export function viewFavs(manifest: Manifest): HTMLElement[] {
   return [
     ...siteHeader(),
     tabs('fav'),
-    h('p', { class: 'sub lib-sub' }, rows.length ? `收藏 · ${rows.length} 個 · 只存在這台裝置的瀏覽器` : '收藏'),
+    h('p', { class: 'sub lib-sub' }, rows.length ? t().favsSub(rows.length) : t().favs),
     h('div', { class: 'list' }, rows.length
       ? storyRows(rows, manifest, e => (isMain(e) ? mainMeta(e) : eventMeta(e)), e => (isMain(e) ? null : `#${e.id}`), 'keep')
       // One plain line in the text colour (owner, 2026-12-07: a simple hint, not a card).
-      : [h('p', { class: 'empty fav-hint' }, '在活動頁橫幅上方按「☆ 收藏」，就會出現在這裡。')]),
+      : [h('p', { class: 'empty fav-hint' }, t().favsEmpty)]),
     siteFooter(),
   ];
 }
@@ -84,13 +85,13 @@ export function viewFavs(manifest: Manifest): HTMLElement[] {
 export function viewLibrary(manifest: Manifest, initial: LibraryQuery = EMPTY_QUERY): HTMLElement[] {
   let qy = initial;
   const list = h('div', { class: 'list' });
-  const chips = h('div', { class: 'chips', role: 'group', 'aria-label': '篩選' });
+  const chips = h('div', { class: 'chips', role: 'group', 'aria-label': t().filter });
   const count = h('p', { class: 'lib-count', hidden: true });
 
   const clearLink = () => h('a', {
     class: 'clear-all', href: '#library',
     onclick: (ev: Event) => { ev.preventDefault(); apply(EMPTY_QUERY); },
-  }, '清除篩選');
+  }, t().clearFilter);
 
   // Filter changes rewrite the hash in place (no history entry, no hashchange) so Back leaves the library.
   const apply = (next: LibraryQuery) => {
@@ -105,26 +106,26 @@ export function viewLibrary(manifest: Manifest, initial: LibraryQuery = EMPTY_QU
   const draw = () => {
     const rows = filterEvents(EVENTS, qy);
     count.hidden = !isFiltered(qy);
-    count.replaceChildren(`符合 ${rows.length} 期 · `, clearLink());
+    count.replaceChildren(t().matches(rows.length), clearLink());
     list.replaceChildren(...(rows.length ? storyRows(rows, manifest, eventMeta, e => `#${e.id}`, 'first')
-      : [h('p', { class: 'empty' }, '找不到符合的活動。', h('br'), clearLink())]));
+      : [h('p', { class: 'empty' }, t().noMatch, h('br'), clearLink())]));
     // No 「全部」 chip: nothing pressed means all units; tapping the pressed chip again clears it.
     const unitChips = Object.entries(UNITS).filter(([k]) => k !== 'piapro').map(([k, [, c]]) => h('button', {
       class: 'chip', 'data-unit': k, 'aria-pressed': String(qy.unit === k),
       onclick: () => apply({ ...qy, unit: qy.unit === k ? 'all' : k }),
-    }, h('i', { class: 'dot', style: `background:${c}` }), UNIT_SHORT[k]));
+    }, h('i', { class: 'dot', style: `background:${c}` }), unitShort(k)));
     chips.replaceChildren(...unitChips);
   };
 
   const search = h('input', {
-    class: 'search', type: 'search', placeholder: '搜尋活動、話數、角色', value: qy.q, 'aria-label': '搜尋活動',
+    class: 'search', type: 'search', placeholder: t().searchHint, value: qy.q, 'aria-label': t().search,
     oninput: (ev: Event) => apply({ ...qy, q: (ev.target as HTMLInputElement).value }),
   }) as HTMLInputElement;
   draw();
   return [
     ...siteHeader(),
     tabs('library'),
-    h('p', { class: 'sub lib-sub' }, `台服活動劇情 · ${EVENTS.length} 期 · 目錄更新於 ${BUILT}`),
+    h('p', { class: 'sub lib-sub' }, t().librarySub(EVENTS.length, BUILT)),
     search, chips, count, list, siteFooter(),
   ];
 }

@@ -19,7 +19,7 @@ npm run dev                          # -> http://localhost:5173
 Cloudflare Worker `sekai-reader-cron`（`worker/`）每小時 :23 呼叫 GitHub 的 workflow_dispatch，啟動 `.github/workflows/pipeline.yml`。大部分時候這一輪沒有工作，更新完活動目錄就結束。有工作時依序：
 
 1. 從 R2 私有 bucket 同步素材下來。
-2. fetch 階段：最多抓一期活動或一段主線（優先序：強制 > 新活動 > 續抓 > 日文／未上架複查 > 補舊活動；沒有活動要抓時才輪到主線章節），再抓活動與主線段落橫幅（合計每小時最多 4 張；進行中的活動不等素材，每天試一次）、Spine 小人（`CHIBIS=on` 時每小時最多 4 套），把抓到的小人發布進網站，必要時重建已發布的話數 JSON。
+2. fetch 階段：最多抓一期活動或一段主線（優先序：強制 > 新活動 > 續抓 > 日文／未上架複查 > 補舊活動；沒有活動要抓時才輪到主線章節；`JAPANESE=on` 時日文劇本排在同一個佇列，順序是台服新活動 > 日服新活動 > 續抓 > 複查 > 補舊活動的日文 > 主線），再抓活動與主線段落橫幅（合計每小時最多 4 張；進行中的活動不等素材，每天試一次）、Spine 小人（`CHIBIS=on` 時每小時最多 4 套），把抓到的小人發布進網站，必要時重建已發布的話數 JSON。
 3. 同步回 R2。
 4. direct 階段：向 Anthropic 收回已完成的分鏡批次、送出新的。
 5. 把狀態、目錄、分鏡提交回 main；網站有變動時 `npm run build` 後 `wrangler pages deploy`。
@@ -59,7 +59,7 @@ Cloudflare Worker `sekai-reader-cron`（`worker/`）每小時 :23 呼叫 GitHub 
 | `npm run build` | 型別檢查加正式建置到 `dist/`。每次建置先跑發布關卡 `scripts/check_publishable.ts`：`assets/public` 有預期外的路徑、或有還沒結束的活動話數，建置就失敗 |
 | `npm test` | Vitest（jsdom）加 Python unittest。需要真實素材的測試（`tests/real/`）在沒有素材時自動略過 |
 | `npm run check:layout` | 建置後用無頭 Chromium 以 390×844 檢查版面（寬度、格子數、破圖、不得出現 `sekai.best` 或 `pjsk.moe`），截圖在 `scratch/` |
-| `npm run build:episode <sid>` | `.asset` → 話數 JSON、背景轉 WebP、重寫 manifest |
+| `npm run build:episode <sid>` | `.asset` → 話數 JSON、背景轉 WebP、重寫 manifest。日文版：`npx tsx scripts/build_episode.ts <sid> --lang jp`，讀 `assets/raw/jp/`、寫 `assets/public/episodes/jp/` |
 | `npx tsx scripts/publish_chibis.ts` | 把 `assets/raw/chibi/` 的小人複製到 `assets/public/chibi/` 並重寫 manifest；不發任何請求 |
 | `npm run pipeline -- <plan\|fetch\|direct\|mark-deployed>` | 本機跑產線的單一階段。`fetch` 在佇列（活動、主線、橫幅、小人）有到期的工作時會連素材鏡像站，`--event N` 只是讓該期優先、仍要符合抓取條件；`direct` 要 `ANTHROPIC_API_KEY` 且會花錢；`plan` 與 `mark-deployed` 不連外，只動本機的狀態檔 |
 | `python3 scripts/fetch_episode.py --event <id>` | 抓一期活動的素材（最多 40 個請求、間隔 5 秒）。平常由產線執行，只有素材遺失時才手動跑 |
@@ -77,11 +77,12 @@ Cloudflare Worker `sekai-reader-cron`（`worker/`）每小時 :23 呼叫 GitHub 
 | `R2_BUCKET` | variable | bucket 名稱，預設 `sekai-reader-assets` |
 | `CHIBIS` | variable | `on` 才跑小人通道 |
 | `BACKFILL` | variable | `on` 才補抓舊活動；2026-11-17 起為 `off`（舊活動都抓完了） |
+| `JAPANESE` | variable | `on` 才更新日服目錄、抓日文劇本；沒設或其他值時產線行為和只有繁中時相同 |
 | `DIRECT_DAILY_USD` | variable | 分鏡每日花費上限（美元），預設 `20` |
 
 ## 容易忘的事
 
-- 只有已在台服結束的活動（目錄裡的 `closed`）才會被抓取和發布；官方二創規範禁止公開進行中活動的完整劇情。抓取腳本、排程和建置關卡三處都會擋。
+- 只有已在台服結束的活動（目錄裡的 `closed`）才會被抓取和發布；官方二創規範禁止公開進行中活動的完整劇情。抓取腳本、排程和建置關卡三處都會擋。日文劇本用同樣三道關卡，但只看日服目錄（`data/jp-event-index.json`）的 `closed`，兩邊的結束時間互不解鎖（`docs/specs/2026-12-26-japanese-version-design.md`）。
 - 主線劇情（目錄裡的 `mains`，id 是 9000＋章節 id）不受這條限制，官方規範允許公開主線；產線只在沒有已結束的新活動要抓時才抓主線，一次一個章節（`docs/specs/2026-12-06-unit-story-design.md`）。手動補抓：`gh workflow run pipeline.yml -f event=9005`。
 - 不要手動上傳既有的 `dist/`，也不要開 Cloudflare Pages 的 Git 整合；部署只由產線在建置後立刻執行。`dist/` 含遊戲素材，絕不提交。
 - 對素材鏡像站（storage.pjsk.moe、storage.sekai.best）的請求只能走 `scripts/fetch_episode.py`，一輪一期活動或一段主線，不要寫迴圈掃描（規則全文在 `AGENTS.md` 的 Constraints）。

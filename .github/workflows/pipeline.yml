@@ -30,6 +30,7 @@ env:
   R2_BUCKET: ${{ vars.R2_BUCKET }}
   BACKFILL: ${{ vars.BACKFILL }}
   CHIBIS: ${{ vars.CHIBIS }}
+  JAPANESE: ${{ vars.JAPANESE }}
   DIRECT_DAILY_USD: ${{ vars.DIRECT_DAILY_USD }}
   RCLONE_CONFIG_R2_TYPE: s3
   RCLONE_CONFIG_R2_PROVIDER: Cloudflare
@@ -63,6 +64,16 @@ jobs:
 
       - name: refresh event index
         run: python3 scripts/build_index.py data/tc-event-index.json --state data/pipeline-state.json
+
+      # A failure leaves the committed JP index in use (new events wait an hour) instead of stopping the TC pipeline.
+      - name: refresh JP event index
+        if: vars.JAPANESE == 'on'
+        run: |
+          set -euo pipefail
+          if ! python3 scripts/build_index.py --server jp; then
+            git checkout -- data/jp-event-index.json data/jp-event-outlines.json
+            echo '::warning::日服目錄更新失敗，沿用上一次的目錄'
+          fi
 
       - name: plan
         id: plan
@@ -138,10 +149,10 @@ jobs:
           set -euo pipefail
           rclone copy assets/raw "r2:$R2_BUCKET/raw" --transfers 16 --quiet --exclude '.tmp/**'
           rclone copy assets/public "r2:$R2_BUCKET/public" --transfers 16 --quiet
-          # rclone copy never deletes; run.ts lists the Japanese scripts it removed this run.
+          # rclone copy never deletes; run.ts lists the rejected scripts it removed this run.
           if [ -f assets/r2-delete.txt ]; then
             while IFS= read -r p; do
-              [[ "$p" =~ ^raw/[a-z0-9_]+\.asset$ ]] || continue
+              [[ "$p" =~ ^raw/(jp/)?[a-z0-9_]+\.asset$ ]] || continue
               rclone deletefile "r2:$R2_BUCKET/$p" || true
             done < assets/r2-delete.txt
             rm -f assets/r2-delete.txt

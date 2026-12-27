@@ -1,4 +1,5 @@
 import { h } from '../render/dom';
+import { t } from './lang';
 import { prefs } from './storage';
 
 // 效能模式 (owner 2026-12-06: a Pixel heats up after a few episodes; the animated chibis are the load): the Spine
@@ -22,7 +23,7 @@ export function onLite(cb: (on: boolean) => void, signal: AbortSignal): void {
 /** Drawer switch shown on every page (below 深色模式). */
 export function liteToggle(): HTMLElement {
   const btn = h('button', {
-    class: 'drawer-item toggle', 'aria-pressed': String(isLite()), 'aria-label': '效能模式',
+    class: 'drawer-item toggle', 'aria-pressed': String(isLite()), 'aria-label': t().lite,
     onclick: () => {
       const v = !isLite();
       chosen = v;
@@ -30,7 +31,7 @@ export function liteToggle(): HTMLElement {
       btn.setAttribute('aria-pressed', String(v));
       for (const cb of [...listeners]) cb(v);
     },
-  }, h('span', {}, '效能模式', h('small', { class: 'hint' }, '小人靜止，省電')), h('i', { class: 'switch', 'aria-hidden': 'true' }));
+  }, h('span', {}, t().lite, h('small', { class: 'hint' }, t().liteHint)), h('i', { class: 'switch', 'aria-hidden': 'true' }));
   return btn;
 }
 

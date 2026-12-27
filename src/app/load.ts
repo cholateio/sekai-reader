@@ -1,8 +1,10 @@
 import type { Episode } from '../scenario/types';
+import { lang, type Lang } from './lang';
 
 /** banners: event bundles whose home banner is deployed (spec 2026-11-07); absent in older manifests.
+ *  jp: deployed Japanese episodes (episodes/jp/).
  *  chibis: deployed Spine chibi sets, chibiNoflip: those the game never mirrors (spec 2026-11-18). */
-export interface Manifest { bg: string[]; sd: number[]; episodes: string[]; banners?: string[]; chibis?: string[]; chibiNoflip?: string[] }
+export interface Manifest { bg: string[]; sd: number[]; episodes: string[]; banners?: string[]; jp?: string[]; chibis?: string[]; chibiNoflip?: string[] }
 
 /** Deployed banner of an event: `small` is the 200-wide list thumbnail, otherwise the 720-wide backdrop. */
 export function bannerUrl(m: Manifest, bundle: string, small = false): string | null {
@@ -10,6 +12,9 @@ export function bannerUrl(m: Manifest, bundle: string, small = false): string | 
 }
 
 const SID = /^[a-z0-9_]+$/;
+
+/** The manifest as one language's pages see it: `episodes` are that language's. */
+export const manifestIn = (m: Manifest, l: Lang): Manifest => (l === 'jp' ? { ...m, episodes: m.jp ?? [] } : m);
 
 const available = new WeakMap<Manifest, Set<string>>();
 /**
@@ -26,7 +31,7 @@ export function isReadable(m: Manifest, e: { eps: readonly (readonly [number, st
 export async function loadEpisode(sid: string): Promise<Episode | null> {
   if (!SID.test(sid)) return null;
   try {
-    const res = await fetch(`/episodes/${sid}.json`);
+    const res = await fetch(lang() === 'jp' ? `/episodes/jp/${sid}.json` : `/episodes/${sid}.json`);
     if (!res.ok) return null;
     const ep = (await res.json()) as Episode;
     return ep && Array.isArray(ep.lines) && Array.isArray(ep.scenes) ? ep : null;
@@ -41,11 +46,13 @@ export async function loadManifest(): Promise<Manifest> {
     const m = (await res.json()) as Partial<Manifest>;
     const strings = (l: unknown) => (Array.isArray(l) ? l.filter((x): x is string => typeof x === 'string') : []);
     const chibis = strings(m.chibis);
+    const jp = strings(m.jp);
     return {
       bg: Array.isArray(m.bg) ? m.bg : [],
       sd: Array.isArray(m.sd) ? m.sd : [],
       episodes: Array.isArray(m.episodes) ? m.episodes : [],
       banners: strings(m.banners),
+      ...(jp.length ? { jp } : {}),
       ...(chibis.length ? { chibis, chibiNoflip: strings(m.chibiNoflip) } : {}),
     };
   } catch { return empty; }

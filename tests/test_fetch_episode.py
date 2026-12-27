@@ -143,13 +143,13 @@ class PlanTest(unittest.TestCase):
                 fe.scenario_urls(bad, 'leo_01_00', main=True)
 
     def test_find_bundle(self):
-        index = {'events': [{'id': 9, 'bundle': 'event_x_2025', 'eps': [[1, 't', 'event_9_01']]}]}
+        index = {'server': 'tc', 'events': [{'id': 9, 'bundle': 'event_x_2025', 'eps': [[1, 't', 'event_9_01']]}]}
         self.assertEqual(fe.find_bundle(index, 'event_9_01'), 'event_x_2025')
         with self.assertRaises(KeyError):
             fe.find_bundle(index, 'event_9_02')
 
     def test_run_end_to_end_with_fake_http(self):
-        index = {'events': [{'id': 9, 'bundle': 'b', 'eps': [[1, 't', 'event_9_01']]}], 'chars': self.CHARS}
+        index = {'server': 'tc', 'events': [{'id': 9, 'bundle': 'b', 'eps': [[1, 't', 'event_9_01']]}], 'chars': self.CHARS}
         opener = FakeOpener({primary('b', 'event_9_01'): json.dumps(self.ASSET).encode()})
         with tempfile.TemporaryDirectory() as out:
             f = fe.Fetcher(opener, sleep=lambda s: None, log=lambda *a: None)
@@ -163,7 +163,7 @@ class PlanTest(unittest.TestCase):
 
     def test_rejects_bad_sid(self):
         with self.assertRaises(ValueError):
-            fe.run('../etc', {'events': [], 'chars': []}, '/nonexistent', fe.Fetcher(FakeOpener()))
+            fe.run('../etc', {'server': 'tc', 'events': [], 'chars': []}, '/nonexistent', fe.Fetcher(FakeOpener()))
 
 
 def talk(name, body):
@@ -180,7 +180,7 @@ class EventTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.out = self.tmp.name
-        self.index = {'events': [self.EVENT], 'chars': self.CHARS}
+        self.index = {'server': 'tc', 'events': [self.EVENT], 'chars': self.CHARS}
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -502,7 +502,7 @@ class ScriptValidityTest(unittest.TestCase):
         return fe.Fetcher(opener, sleep=lambda s: None, log=lambda *a: None, **kw)
 
     def event(self, e, opener):
-        return fe.run_event(e, {'events': [e], 'chars': self.CHARS}, self.out, self.fetcher(opener))
+        return fe.run_event(e, {'server': 'tc', 'events': [e], 'chars': self.CHARS}, self.out, self.fetcher(opener))
 
     def assets(self):
         return sorted(f for f in os.listdir(self.out) if f.endswith('.asset'))
@@ -572,7 +572,7 @@ class ScriptValidityTest(unittest.TestCase):
         from contextlib import redirect_stdout
         idx = os.path.join(self.out, 'index.json')
         with open(idx, 'w', encoding='utf-8') as f:
-            json.dump({'events': [self.E7], 'chars': self.CHARS}, f)
+            json.dump({'server': 'tc', 'events': [self.E7], 'chars': self.CHARS}, f)
         raw = os.path.join(self.out, 'raw')
         os.makedirs(raw)
         with open(os.path.join(raw, 'event_7_01.asset'), 'w') as f:
@@ -605,7 +605,7 @@ class ClosedGateTest(unittest.TestCase):
 
     def write(self, ev):
         with open(self.idx, 'w', encoding='utf-8') as f:
-            json.dump({'events': [ev], 'chars': PlanTest.CHARS}, f)
+            json.dump({'server': 'tc', 'events': [ev], 'chars': PlanTest.CHARS}, f)
 
     def call(self, argv, now):
         import io
@@ -642,18 +642,18 @@ class ClosedGateTest(unittest.TestCase):
             json.dump(dict(data, chars=PlanTest.CHARS), f)
 
     def test_cli_main_story_has_no_close_time_and_uses_unitstory(self):
-        self.write_index({'events': [self.EV], 'mains': [self.MAIN]})
+        self.write_index({'server': 'tc', 'events': [self.EV], 'mains': [self.MAIN]})
         for argv in (['--event', '9005'], ['leo_01_00']):
             _, reqs, _ = self.call(argv, 0)
             self.assertTrue(reqs and reqs[0].full_url.endswith('/scenario/unitstory/light-sound-story-chapter/leo_01_00.json'), argv)
 
     def test_cli_main_story_is_known_by_its_list_not_its_type_field(self):
         # A row that only claims to be a main story is still an event and still waits for its close time.
-        self.write_index({'events': [dict(self.MAIN, id=185)]})
+        self.write_index({'server': 'tc', 'events': [dict(self.MAIN, id=185)]})
         code, reqs, _ = self.call(['--event', '185'], 0)
         self.assertEqual((code, reqs), (1, []))
         # An id in both lists is ambiguous: refused before any request.
-        self.write_index({'events': [dict(self.EV, id=9005)], 'mains': [self.MAIN]})
+        self.write_index({'server': 'tc', 'events': [dict(self.EV, id=9005)], 'mains': [self.MAIN]})
         code, reqs, _ = self.call(['--event', '9005'], 10 ** 10)
         self.assertEqual((code, reqs), (1, []))
 
@@ -734,7 +734,7 @@ class BannersTest(unittest.TestCase):
         events = [{'id': i, 'bundle': 'event_b%d' % i, 'eps': []} for i in range(1, 7)]
         idx = os.path.join(self.out, 'index.json')
         with open(idx, 'w', encoding='utf-8') as f:
-            json.dump({'events': events, 'chars': []}, f)
+            json.dump({'server': 'tc', 'events': events, 'chars': []}, f)
         st = os.path.join(self.out, 'state.json')
         states = {str(i): {'assets': 'done'} for i in range(1, 7)}
         states['5'] = {'assets': 'pending'}
@@ -775,7 +775,7 @@ class BannersTest(unittest.TestCase):
         self.assertTrue(fe.is_running(events[2], now))  # no known close time counts as running, as elsewhere
         idx = os.path.join(self.out, 'index.json')
         with open(idx, 'w', encoding='utf-8') as f:
-            json.dump({'events': events, 'chars': []}, f)
+            json.dump({'server': 'tc', 'events': events, 'chars': []}, f)
         st = os.path.join(self.out, 'state.json')
 
         def run(arg, states, at=now):
@@ -807,7 +807,7 @@ class BannersTest(unittest.TestCase):
                  {'id': 9001, 'bundle': 'piapro-story-chapter', 'eps': [], 'groups': [{'banner': 'main_idol_piapro'}, {'banner': 'main_street_piapro'}]},
                  {'id': 9003, 'bundle': 'idol-story-chapter', 'eps': [], 'groups': [{'banner': 'main_idol'}]}]
         with open(idx, 'w', encoding='utf-8') as f:
-            json.dump({'events': [dict(self.E9, id=1, bundle='event_b1')], 'mains': mains, 'chars': []}, f)
+            json.dump({'server': 'tc', 'events': [dict(self.E9, id=1, bundle='event_b1')], 'mains': mains, 'chars': []}, f)
         st = os.path.join(self.out, 'state.json')
         with open(st, 'w', encoding='utf-8') as f:
             json.dump({'events': {'1': {'assets': 'done'}, '9005': {'assets': 'done'}, '9001': {'assets': 'done'}, '9003': {'assets': 'pending'}},
@@ -964,6 +964,84 @@ class ChibisTest(unittest.TestCase):
         opener = FakeOpener(self.bodies(*names))
         code, last = self.cli(','.join(names), names, {}, opener)
         self.assertEqual((code, last['requests'], len(opener.requests)), (0, 9, 9))
+
+
+class JapaneseTest(unittest.TestCase):
+    """--lang jp (local trial, 2026-12-26): the JP script from one mirror, kept apart, under the JP close time."""
+    EVENT = EventTest.EVENT
+    JP_URL = fe.scenario_urls('b', 'event_9_01', lang='jp')[0]
+    NOW = calendar.timegm((2026, 6, 1, 0, 0, 0))
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.out = os.path.join(self.tmp.name, 'raw')
+        self.index = {'server': 'jp', 'events': [dict(self.EVENT, eps=[[1, 't', 'event_9_01']])], 'chars': []}
+        self.idx = os.path.join(self.tmp.name, 'jp.json')
+        with open(self.idx, 'w', encoding='utf-8') as f:
+            json.dump(self.index, f)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def main(self, argv, opener):
+        import io
+        from contextlib import redirect_stdout
+        with redirect_stdout(io.StringIO()):
+            return fe.main(argv + ['--out', self.out], opener=opener, sleep=lambda s: None, log=lambda *a: None, now=self.NOW)
+
+    def test_one_mirror_and_the_jp_bucket(self):
+        self.assertEqual(fe.scenario_urls('b', 'event_9_01', lang='jp'),
+                         ['https://storage.pjsk.moe/sekai-jp-assets/event_story/b/scenario/event_9_01.json'])
+
+    def test_japanese_script_is_kept_under_jp(self):
+        opener = FakeOpener({self.JP_URL: json.dumps(EventTest.JP).encode()})
+        self.assertEqual(self.main(['event_9_01', '--lang', 'jp', '--index', self.idx], opener), 0)
+        self.assertTrue(os.path.exists(os.path.join(self.out, 'jp', 'event_9_01.asset')))
+        self.assertFalse(os.path.exists(os.path.join(self.out, 'event_9_01.asset')))
+        self.assertTrue(all('sekai-tw-assets' not in r.full_url and 'sekai-tc-assets' not in r.full_url for r in opener.requests))
+
+    def test_a_script_that_is_not_japanese_is_rejected(self):
+        opener = FakeOpener({self.JP_URL: json.dumps(EventTest.EP1).encode()})
+        self.assertEqual(self.main(['event_9_01', '--lang', 'jp', '--index', self.idx], opener), 1)
+        self.assertFalse(os.path.exists(os.path.join(self.out, 'jp', 'event_9_01.asset')))
+
+    def test_index_of_the_other_server_is_refused_before_any_request(self):
+        tc = os.path.join(self.tmp.name, 'tc.json')
+        with open(tc, 'w', encoding='utf-8') as f:
+            json.dump(dict(self.index, server='tc'), f)
+        for argv in (['event_9_01', '--index', self.idx], ['--event', '9', '--index', self.idx],
+                     ['event_9_01', '--lang', 'jp', '--index', tc], ['--event', '9', '--lang', 'jp', '--index', tc]):
+            with self.subTest(argv=argv):
+                opener = FakeOpener()
+                self.assertEqual(self.main(argv, opener), 1)
+                self.assertEqual(opener.requests, [])
+
+    def test_index_without_a_server_mark_is_refused_before_any_request(self):
+        bare = os.path.join(self.tmp.name, 'bare.json')
+        for mark in ({}, {'server': 'kr'}, {'server': None}):
+            with open(bare, 'w', encoding='utf-8') as f:
+                json.dump(dict({k: v for k, v in self.index.items() if k != 'server'}, **mark), f)
+            for argv in (['event_9_01'], ['--event', '9'], ['event_9_01', '--lang', 'jp'], ['--event', '9', '--lang', 'jp'], ['--banners', '9']):
+                with self.subTest(mark=mark, argv=argv):
+                    opener = FakeOpener()
+                    self.assertEqual(self.main(argv + ['--index', bare], opener), 1)
+                    self.assertEqual(opener.requests, [])
+
+    def test_event_still_running_on_the_jp_server_is_refused(self):
+        self.index['events'][0]['closed'] = '2026-07-01T00:00:00Z'
+        with open(self.idx, 'w', encoding='utf-8') as f:
+            json.dump(self.index, f)
+        opener = FakeOpener()
+        self.assertEqual(self.main(['--event', '9', '--lang', 'jp', '--index', self.idx], opener), 1)
+        self.assertEqual(opener.requests, [])
+
+    def test_lang_does_not_apply_to_banners_or_chibis(self):
+        for argv in (['--banners', '9', '--lang', 'jp'], ['--chibis', 'v2_sd_01ichika_school', '--lang', 'jp']):
+            with self.subTest(argv=argv), self.assertRaises(SystemExit):
+                import io
+                from contextlib import redirect_stderr
+                with redirect_stderr(io.StringIO()):
+                    fe.main(argv, opener=FakeOpener(), sleep=lambda s: None)
 
 
 if __name__ == '__main__':

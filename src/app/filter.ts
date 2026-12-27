@@ -1,4 +1,4 @@
-import { charsOf, UNIT_SHORT, UNITS, unitOf, type EventInfo } from './catalog';
+import { charsOf, UNITS, unitOf, unitShort, type EventInfo } from './catalog';
 
 /** Library filter state; `unit` is 'all' or a catalog key. Character and type filters were dropped on 2026-11-06 (search covers names). */
 export interface LibraryQuery { q: string; unit: string }
@@ -28,7 +28,7 @@ export function toHash(qy: LibraryQuery): string {
 
 function haystack(e: EventInfo): string {
   const names = charsOf(e).flatMap(c => [c.given, c.first + c.given]);
-  return [e.name, ...e.eps.map(x => x[1]), ...names, unitOf(e.unit)[0], UNIT_SHORT[e.unit] ?? ''].join('\n').toLowerCase();
+  return [e.name, ...e.eps.map(x => x[1]), ...names, unitOf(e.unit)[0], unitShort(e.unit)].join('\n').toLowerCase();
 }
 
 export function filterEvents(events: EventInfo[], qy: LibraryQuery): EventInfo[] {

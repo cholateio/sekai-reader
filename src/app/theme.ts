@@ -1,4 +1,5 @@
 import { h } from '../render/dom';
+import { t } from './lang';
 import { prefs } from './storage';
 
 // Mirrored by the inline script in index.html (runs before first paint): same key, same default.
@@ -24,7 +25,7 @@ export function applyTheme(): void {
 /** Drawer switch shown on every page (below 黑白 in the reader). */
 export function darkToggle(): HTMLElement {
   const btn = h('button', {
-    class: 'drawer-item toggle', 'aria-pressed': String(isDark()), 'aria-label': '深色模式',
+    class: 'drawer-item toggle', 'aria-pressed': String(isDark()), 'aria-label': t().dark,
     onclick: () => {
       const v = !isDark();
       chosen = v;
@@ -32,7 +33,7 @@ export function darkToggle(): HTMLElement {
       btn.setAttribute('aria-pressed', String(v));
       applyTheme();
     },
-  }, h('span', {}, '深色模式'), h('i', { class: 'switch', 'aria-hidden': 'true' }));
+  }, h('span', {}, t().dark), h('i', { class: 'switch', 'aria-hidden': 'true' }));
   return btn;
 }
 

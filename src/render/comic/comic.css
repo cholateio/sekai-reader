@@ -36,6 +36,7 @@
 .comic .bb { margin-block: 5px 15px; }
 .comic .bb-cloud { margin-block: 9px 20px; }
 .comic .bb .bt { position: relative; }
+.comic .bb .bt.ph { word-break: keep-all; line-break: strict; }
 .comic .bb.l { align-self: flex-start; }
 .comic .bb.r { align-self: flex-end; }
 .comic .bb.c { align-self: center; }

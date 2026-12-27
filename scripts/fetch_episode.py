@@ -28,6 +28,10 @@ same cap of 4: only names the index's `mains` list, of a chapter whose assets ar
 --chibis (spec 2026-11-18, owner-approved): Spine chibis, at most 4 sets (atlas + texture, two requests each)
 plus the shared skeleton once, 5 s apart, and only names the committed chibi catalogue (--chibi-index) lists
 and the pipeline state has no record of.
+--lang jp (owner-approved 2026-12-26; the pipeline uses it while JAPANESE=on): the Japanese script of an event or
+episode, from storage.pjsk.moe's sekai-jp-assets only, kept apart under <out>/jp/. The index must be the JP one
+(`server: "jp"`, data/jp-event-index.json), so `closed` is the JP server's close time; a script that is not
+Japanese is rejected. Same budget, gap and one event per run.
 """
 import argparse
 import calendar
@@ -83,11 +87,16 @@ class Fetcher:
 MAIN_BUNDLE_RE = re.compile(r'^[a-z0-9-]+$')
 
 
-def scenario_urls(bundle, sid, main=False):
+LANGS = ('tc', 'jp')
+
+
+def scenario_urls(bundle, sid, main=False, lang='tc'):
     """Primary first: sekai.best's TC assets stopped updating after event 180 (owner, 2026-12-05)."""
     if main and not MAIN_BUNDLE_RE.match(bundle):
         raise ValueError('invalid main-story bundle: %r' % bundle)
     path = ('scenario/unitstory/%s/%s' if main else 'event_story/%s/scenario/%s') % (bundle, sid)
+    if lang == 'jp':
+        return ['%s/sekai-jp-assets/%s.json' % (MOE, path)]
     return ['%s/sekai-tw-assets/%s.json' % (MOE, path), '%s/sekai-tc-assets/%s.asset' % (BASE, path)]
 
 
@@ -312,11 +321,18 @@ def _stamp_name(path, asset, sid):
         json.dump(asset, f, ensure_ascii=False)
 
 
-def _classify(path, sid):
-    """'ok', 'jp' or 'invalid'; a rejected file is removed, an accepted one gets its m_Name."""
+def _classify(path, sid, lang='tc'):
+    """'ok', 'jp' or 'invalid'; a rejected file is removed, an accepted one gets its m_Name. With lang 'jp' the
+    script must be Japanese: anything else is 'invalid', never 'jp'."""
     try:
         asset = _load(path)
-        verdict = 'invalid' if not _valid_script(asset) else 'jp' if kana_ratio(asset) > JP_KANA_RATIO else 'ok'
+        japanese = kana_ratio(asset) > JP_KANA_RATIO
+        if not _valid_script(asset):
+            verdict = 'invalid'
+        elif lang == 'jp':
+            verdict = 'ok' if japanese else 'invalid'
+        else:
+            verdict = 'jp' if japanese else 'ok'
         if verdict == 'ok':
             _stamp_name(path, asset, sid)
     except Exception:  # noqa: BLE001 - anything unclassifiable is treated as an invalid script
@@ -330,18 +346,23 @@ def _classify(path, sid):
 SCRIPT_VERDICT_RANK = ('jp', 'missing', 'invalid')
 
 
-def _checked_script(fetcher, urls, out, sid):
+def script_dir(out, lang='tc'):
+    """Japanese scripts share their sids with the TC ones, so they live in a folder of their own."""
+    return os.path.join(out, 'jp') if lang == 'jp' else out
+
+
+def _checked_script(fetcher, urls, out, sid, lang='tc'):
     """Fetch (or reuse) one script from the first mirror that has a usable one; promote it only if it parses and
     is not Japanese.
 
     Returns 'ok', 'missing' (404), 'partial' (budget), 'jp' or 'invalid'; nothing rejected stays on disk.
     Raises the last mirror's error only when every mirror failed with an error.
     """
-    final = os.path.join(out, sid + '.asset')
+    final = os.path.join(script_dir(out, lang), sid + '.asset')
     if os.path.exists(final):
-        return _classify(final, sid)
+        return _classify(final, sid, lang)
     # Staged in .tmp so a rejected script never sits at its final path (or reaches R2).
-    path = os.path.join(out, '.tmp', sid + '.asset')
+    path = os.path.join(script_dir(out, lang), '.tmp', sid + '.asset')
     verdicts, error = [], None
     for url in urls:
         try:
@@ -352,7 +373,7 @@ def _checked_script(fetcher, urls, out, sid):
             continue
         if fetcher.exhausted:
             return 'partial'
-        v = _classify(path, sid) if found else 'missing'
+        v = _classify(path, sid, lang) if found else 'missing'
         if v == 'ok':
             os.replace(path, final)
             return 'ok'
@@ -363,26 +384,27 @@ def _checked_script(fetcher, urls, out, sid):
     return min(verdicts, key=SCRIPT_VERDICT_RANK.index)
 
 
-def _purge(out, sids):
+def _purge(out, sids, lang='tc'):
     removed = []
     for sid in sids:
-        f = os.path.join(out, sid + '.asset')
+        f = os.path.join(script_dir(out, lang), sid + '.asset')
         if os.path.exists(f):
             os.remove(f)
             removed.append(sid + '.asset')
     return removed
 
 
-def run_event(event, index, out, fetcher, main=False):
+def run_event(event, index, out, fetcher, main=False, lang='tc'):
     sids = _sids(event)
     start = fetcher.count
     result = lambda status, done: {'status': status, 'requests': fetcher.count - start, 'sids': done}
-    existed = {sid for sid in sids if os.path.exists(os.path.join(out, sid + '.asset'))}
+    scripts = script_dir(out, lang)
+    existed = {sid for sid in sids if os.path.exists(os.path.join(scripts, sid + '.asset'))}
     done = []
     for sid in sids:
-        v = _checked_script(fetcher, scenario_urls(event['bundle'], sid, main), out, sid)
+        v = _checked_script(fetcher, scenario_urls(event['bundle'], sid, main, lang), out, sid, lang)
         if v in ('jp', 'invalid'):
-            removed = sorted(set(_purge(out, sids)) | ({sid + '.asset'} if sid in existed else set()))
+            removed = sorted(set(_purge(out, sids, lang)) | ({sid + '.asset'} if sid in existed else set()))
             r = result('jp' if v == 'jp' else 'error', [])
             if v == 'invalid':
                 r['error'] = 'invalid script %s' % sid
@@ -391,7 +413,7 @@ def run_event(event, index, out, fetcher, main=False):
             return r
         if v != 'ok':
             return result(v, done)
-        if not _episode_assets(_load(os.path.join(out, sid + '.asset')), index, out, fetcher):
+        if not _episode_assets(_load(os.path.join(scripts, sid + '.asset')), index, out, fetcher):
             return result('partial', done)
         done.append(sid)
     return result('done', done)
@@ -526,16 +548,25 @@ def run_chibis(names, out, fetcher, skel=True):
     return {'status': 'done', 'requests': fetcher.count - start, 'skel': skel_status, 'chibis': results}
 
 
-def run(sid, index, out, fetcher):
+def check_server(index, lang):
+    """The index's `closed` times belong to one server, and so does the publish rule: a TC script must never be
+    fetched on the strength of the JP close time, which comes a year earlier.
+    An index that does not say which server it is for is refused too (build_index.py always writes `server`)."""
+    server = index.get('server') if isinstance(index, dict) else None
+    if server not in LANGS or server != lang:
+        raise ValueError('index is for the %s server, --lang is %s' % (server if server in LANGS else 'unknown', lang))
+
+
+def run(sid, index, out, fetcher, lang='tc'):
     if not SID_RE.match(sid):
         raise ValueError('invalid sid: %r' % sid)
     found = story_of_sid(index, sid)
     if found is None:
         raise KeyError(sid)
-    v = _checked_script(fetcher, scenario_urls(found[0]['bundle'], sid, found[1]), out, sid)
+    v = _checked_script(fetcher, scenario_urls(found[0]['bundle'], sid, found[1], lang), out, sid, lang)
     if v != 'ok':
         return v
-    if not _episode_assets(_load(os.path.join(out, sid + '.asset')), index, out, fetcher):
+    if not _episode_assets(_load(os.path.join(script_dir(out, lang), sid + '.asset')), index, out, fetcher):
         return 'partial'
     return 'done'
 
@@ -550,12 +581,17 @@ def main(argv=None, opener=None, sleep=time.sleep, log=print, max_requests=40, n
                         help='home banners of these events and main-story banners (main_...), at most %d in all, one request per mirror each, 5 s apart' % BANNER_MAX)
     target.add_argument('--chibis', metavar='NAME,NAME,...',
                         help='Spine chibis (at most %d sets, two requests each) plus the shared skeleton once' % CHIBI_MAX)
-    ap.add_argument('--index', default='data/tc-event-index.json')
+    ap.add_argument('--index', default=None, help='default data/tc-event-index.json, or data/jp-event-index.json with --lang jp')
+    ap.add_argument('--lang', choices=LANGS, default='tc', help='jp: the Japanese script; SID and --event only')
     ap.add_argument('--chibi-index', default='data/chibi-index.json', help='chibi catalogue; --chibis only')
     ap.add_argument('--state', default='data/pipeline-state.json', help='pipeline state; --banners and --chibis only')
     ap.add_argument('--out', default='assets/raw')
     args = ap.parse_args(argv)
     now = time.time() if now is None else now
+    if args.index is None:
+        args.index = 'data/%s-event-index.json' % args.lang
+    if args.lang != 'tc' and (args.banners is not None or args.chibis is not None):
+        ap.error('--lang applies to SID and --event only')
     if args.banners is not None:
         return _main_banners(args, opener, sleep, log, now)
     if args.chibis is not None:
@@ -563,12 +599,17 @@ def main(argv=None, opener=None, sleep=time.sleep, log=print, max_requests=40, n
     if args.event is not None:
         return _main_event(args, opener, sleep, log, max_requests, now)
     index = _load(args.index)
+    try:
+        check_server(index, args.lang)
+    except ValueError as e:
+        print(e)
+        return 1
     found = story_of_sid(index, args.sid)
     if found is not None and not found[1] and not is_closed(found[0], now):
-        print('event %d has not closed on the TC server yet; not fetching %s' % (found[0]['id'], args.sid))
+        print('event %d has not closed on the %s server yet; not fetching %s' % (found[0]['id'], args.lang.upper(), args.sid))
         return 1
     fetcher = Fetcher(opener or urllib.request.urlopen, max_requests=max_requests, sleep=sleep, log=log)
-    status = run(args.sid, index, args.out, fetcher)
+    status = run(args.sid, index, args.out, fetcher, args.lang)
     print('%s, requests made: %d' % (status, fetcher.count))
     return EXIT.get(status, EXIT['error'])
 
@@ -577,10 +618,11 @@ def _main_event(args, opener, sleep, log, max_requests, now):
     fetcher = Fetcher(opener or urllib.request.urlopen, max_requests=max_requests, sleep=sleep, log=log)
     try:
         index = _load(args.index)
+        check_server(index, args.lang)
         event, main = find_story(index, args.event)
         if not main and not is_closed(event, now):
-            raise ValueError('event %d has not closed on the TC server yet' % event['id'])
-        r = run_event(event, index, args.out, fetcher, main)
+            raise ValueError('event %d has not closed on the %s server yet' % (event['id'], args.lang.upper()))
+        r = run_event(event, index, args.out, fetcher, main, args.lang)
     except Exception as e:  # noqa: BLE001 - reported to the pipeline as a JSON line
         print(json.dumps({'status': 'error', 'requests': fetcher.count, 'sids': [], 'error': '%s: %s' % (type(e).__name__, e)}))
         return 1
@@ -596,6 +638,7 @@ def _main_banners(args, opener, sleep, log, now):
         if len(set(tokens)) != len(tokens) or not all(re.match(r'^\d{1,5}$', t) or MAIN_BANNER_RE.match(t) for t in tokens):
             raise ValueError('bad id list')
         index = _load(args.index)
+        check_server(index, 'tc')
         by_id = {e['id']: e for e in index['events']}
         events = [by_id[int(x)] for x in tokens if x.isdigit()]
         full = _load(args.state)

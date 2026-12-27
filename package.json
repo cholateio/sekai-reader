@@ -19,6 +19,7 @@
     "@anthropic-ai/sdk": "^1.4.0",
     "@esotericsoftware/spine-webgl": "4.1.56",
     "@types/node": "^22.20.5",
+    "budoux": "0.11.0",
     "jsdom": "^26.1.0",
     "playwright-core": "1.48.2",
     "sharp": "^0.35.5",

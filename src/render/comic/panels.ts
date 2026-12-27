@@ -224,7 +224,7 @@ export function buildPanel(p: Panel, ctx: PanelCtx): HTMLElement {
         oneTailPerRun(L, L.map(x => bub(ctx, p, x, 'c', ' huge'))), h('div', { class: 'center cast' }, row(ctx, L[0])));
     case 'reveal': {
       const x = L[0];
-      const m = x ? (p.big === 'num' ? x.body.match(/\d[\d,]{2,}/) : p.big === 'quote' ? x.body.match(/「([^」]+)」/) : null) : null;
+      const m = x ? (p.big === 'num' ? x.body.match(/\d[\d,]{2,}/) : p.big === 'quote' ? x.body.match(/「([^」]+)」/) ?? x.body.match(/『([^』]+)』/) : null) : null;
       const big = m ? (m[1] ?? m[0]) : '';
       return pn('reveal', big ? h('div', { class: 'bigtxt', 'aria-hidden': 'true' }, big) : null,
         oneTailPerRun(L, L.map(y => bub(ctx, p, y, 'c', ' small'))), chip(ctx, x, 'c'));

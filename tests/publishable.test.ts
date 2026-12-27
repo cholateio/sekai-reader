@@ -6,7 +6,7 @@ import { publishableGate, unpublishable } from '../scripts/check_publishable';
 import type { IndexFile } from '../scripts/pipeline/state';
 
 const index: IndexFile = {
-  built: '2026-11-17',
+  built: '2026-11-17', server: 'tc',
   events: [
     { id: 185, name: 'running', date: '2026-11-10', bundle: 'b185', eps: [[1, 't', 'event_185_01']], closed: '2026-11-20T06:59:00Z' },
     { id: 184, name: 'no close', date: '2026-10-31', bundle: 'b184', eps: [[1, 't', 'event_184_01']], closed: null },
@@ -27,6 +27,19 @@ test('部署前檢查：進行中、沒有結束時間、不在目錄裡的劇�
   expect(unpublishable(dir, index, new Date('2026-11-20T06:58:59Z'))).toEqual(['episodes/event_184_01.json', 'episodes/event_185_01.json', 'episodes/event_999_01.json']);
   expect(unpublishable(dir, index, new Date('2026-11-20T06:59:00Z'))).toEqual(['episodes/event_184_01.json', 'episodes/event_999_01.json']);
   expect(unpublishable(path.join(dir, 'none'), index, new Date())).toEqual([]);
+});
+
+test('部署前檢查：日文話數只看日服目錄，繁中只看台服目錄，互不解鎖', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pub-'));
+  const row = (id: number, closed: string) => ({ id, name: 'x', date: '2025-11-10', bundle: `b${id}`, eps: [[1, 't', `event_${id}_01`]] as [number, string, string][], closed });
+  // 185 has closed in Japan but still runs on the TC server; 173 is the reverse.
+  const jp: IndexFile = { built: 'x', server: 'jp', events: [row(185, '2025-11-20T06:59:00Z'), row(173, '2027-01-01T00:00:00Z')] };
+  for (const sid of ['event_185_01', 'event_173_01']) { put(dir, `episodes/${sid}.json`, ep(sid)); put(dir, `episodes/jp/${sid}.json`, ep(sid)); }
+  const now = new Date('2026-11-18T00:00:00Z');
+  expect(unpublishable(dir, index, now, jp)).toEqual(['episodes/event_185_01.json', 'episodes/jp/event_173_01.json']);
+  const all = ['episodes/event_185_01.json', 'episodes/jp/event_173_01.json', 'episodes/jp/event_185_01.json'];
+  for (const bad of [undefined, null, { ...jp, server: undefined }, { ...jp, server: 'tc' as const }]) expect(unpublishable(dir, index, now, bad)).toEqual(all);
+  for (const server of [undefined, 'jp' as const]) expect(unpublishable(dir, { ...jp, server }, now, null)).toContain('episodes/event_185_01.json');
 });
 
 test('部署前檢查：publicDir 整包複製，所以版面外的路徑（子資料夾、根目錄、其他資料夾）一律擋下', () => {

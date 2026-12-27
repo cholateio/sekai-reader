@@ -2,7 +2,9 @@ import { h } from '../render/dom';
 import { loadStoryboard, resolveStoryboard } from '../storyboard';
 import { epHeading, epName, eventById, eventLabel, eventShort, isMain } from './catalog';
 import { parseQuery } from './filter';
-import { loadEpisode, loadManifest, type Manifest } from './load';
+import { lang, storedLang, t } from './lang';
+import { offerLang, useLang } from './language';
+import { loadEpisode, loadManifest, manifestIn, type Manifest } from './load';
 import { keepsPosition, pushRecent, type RecentItem } from './recent';
 import { prefs } from './storage';
 import { unitFlavor } from './units';
@@ -52,7 +54,7 @@ function onScroll(): void {
 
 function toTopButton(): HTMLElement {
   return h('button', {
-    class: 'to-top', type: 'button', 'aria-label': '回到頂端', hidden: true,
+    class: 'to-top', type: 'button', hidden: true,
     onclick: () => scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }),
   }, '↑');
 }
@@ -62,8 +64,6 @@ const savedY = (): number | null => {
   const y = st && typeof st === 'object' ? (st as { y?: unknown }).y : undefined;
   return typeof y === 'number' && y > 0 ? y : null;
 };
-
-const SITE = 'SEKAI 劇情閱讀器';
 
 interface Page {
   nodes: HTMLElement[]; restore: number;
@@ -76,12 +76,12 @@ async function route(r: string, manifest: Manifest, page: AbortSignal): Promise<
   document.body.classList.remove('paper', 'bw');
   const [name, search = ''] = r.split('?', 2);
   if (name === 'library') return { nodes: viewLibrary(manifest, parseQuery(search)), restore: 0 };
-  if (r === 'main') return { nodes: viewMains(manifest), restore: 0, title: '主線劇情' };
-  if (r === 'fav') return { nodes: viewFavs(manifest), restore: 0, title: '收藏' };
+  if (r === 'main') return { nodes: viewMains(manifest), restore: 0, title: t().mainStory };
+  if (r === 'fav') return { nodes: viewFavs(manifest), restore: 0, title: t().favs };
   let m = /^event-(\d+)$/.exec(r);
   if (m) {
     const ev = eventById.get(Number(m[1]));
-    const title = !ev ? '找不到這期活動' : isMain(ev) ? `${ev.name} 主線劇情` : `${eventShort(ev)} ${ev.name}`;
+    const title = !ev ? t().noEvent : isMain(ev) ? t().mainTitle(ev.name) : `${eventShort(ev)} ${ev.name}`;
     const outline = ev && !isMain(ev) ? await eventOutline(ev.id) : '';
     return { nodes: viewEvent(Number(m[1]), manifest, outline), restore: 0, title };
   }
@@ -90,7 +90,7 @@ async function route(r: string, manifest: Manifest, page: AbortSignal): Promise<
     const id = Number(m[1]), no = Number(m[2]);
     const ev = eventById.get(id);
     const i = ev ? ev.eps.findIndex(x => x[0] === no) : -1;
-    if (!ev || i < 0) return { nodes: viewMissing('找不到這一話，回到活動列表重新選擇。'), restore: 0, title: '找不到這一話' };
+    if (!ev || i < 0) return { nodes: viewMissing(t().noEpisodeText), restore: 0, title: t().noEpisode };
     const [, title, sid] = ev.eps[i];
     const heading = epHeading(ev, ev.eps[i]);
     const main = isMain(ev);
@@ -98,7 +98,7 @@ async function route(r: string, manifest: Manifest, page: AbortSignal): Promise<
     const [ep, board] = listed ? await Promise.all([loadEpisode(sid), loadStoryboard(sid)]) : [null, undefined];
     // Left while loading: building the view now would hand its listeners the next page's signal (pageSignal).
     if (page.aborted) return { nodes: [], restore: 0 };
-    if (!ep) return { nodes: viewMissing(heading === epName(ev, ev.eps[i]) ? `${heading}尚未提供。` : `${epName(ev, ev.eps[i])}「${title}」尚未提供。`, `#event-${id}`, listLabel(ev)), restore: 0, title: `${eventShort(ev)} ${heading}` };
+    if (!ep) return { nodes: viewMissing(heading === epName(ev, ev.eps[i]) ? t().notYet(heading) : t().notYetTitled(epName(ev, ev.eps[i]), title), `#event-${id}`, listLabel(ev)), restore: 0, title: `${eventShort(ev)} ${heading}` };
     const link = (x: typeof ev.eps[number] | undefined) => x
       ? { no: x[0], name: epName(ev, x), title: x[1], href: manifest.episodes.includes(x[2]) ? `#read-${id}-${x[0]}` : null } : null;
     return {
@@ -107,13 +107,13 @@ async function route(r: string, manifest: Manifest, page: AbortSignal): Promise<
       recent: { sid, id, no, title },
       nodes: viewReader(ep, resolveStoryboard(board, ep), {
         title: heading, name: epName(ev, ev.eps[i]), main,
-        sub: main ? `主線劇情 · ${ev.name}` : `第 ${id} 期 · ${eventLabel(ev)}`, back: `#event-${id}`, manifest, unit: unitFlavor(ev.unit),
+        sub: main ? `${t().mainStory} · ${ev.name}` : `${t().eventNo(id)} · ${eventLabel(ev)}`, back: `#event-${id}`, manifest, unit: unitFlavor(ev.unit),
         prev: link(ev.eps[i - 1]), next: link(ev.eps[i + 1]), current: { sid, id, no, title },
       }),
       restore: prefs.get(`pos:${sid}`, 0),
     };
   }
-  return { nodes: viewMissing('找不到這個頁面。'), restore: 0, title: '找不到這個頁面' };
+  return { nodes: viewMissing(t().noPageText), restore: 0, title: t().noPage };
 }
 
 let appCtrl: AbortController | null = null;
@@ -125,6 +125,9 @@ export async function startApp(app: HTMLElement): Promise<void> {
   const ctrl = appCtrl = new AbortController();
   const signal = ctrl.signal;
   const manifest = await loadManifest();
+  // A Japanese reader falls back to Chinese only when the site is known to hold no Japanese episode.
+  await useLang(storedLang() === 'jp' && (manifest.jp?.length || !manifest.episodes.length) ? 'jp' : 'tc');
+  if (signal.aborted) return;
   let seq = 0;
   let shown = '';
   const render = async () => {
@@ -139,10 +142,11 @@ export async function startApp(app: HTMLElement): Promise<void> {
     // A pending list save must not land on the entry we are navigating to.
     clearTimeout(listTimer);
     leavePage();
-    const { nodes, restore, recent, key, title } = await route(location.hash.slice(1), manifest, pageSignal());
+    const { nodes, restore, recent, key, title } = await route(location.hash.slice(1), manifestIn(manifest, lang()), pageSignal());
     // seq is per startApp; a restarted app aborts the old one's signal, which must not commit either.
     if (mine !== seq || signal.aborted) return;
-    document.title = title ? `${title}｜${SITE}` : SITE;
+    document.title = title ? `${title}｜${t().site}` : t().site;
+    document.querySelector('.to-top')?.setAttribute('aria-label', t().toTop);
     posKey = key ?? null;
     if (recent) pushRecent(recent);
     quietUntil = Date.now() + RESTORE_QUIET_MS;
@@ -156,6 +160,8 @@ export async function startApp(app: HTMLElement): Promise<void> {
       onScroll();
     });
   };
+  // The list position is saved first, so a language change keeps the reader where they were.
+  offerLang(manifest, () => { saveListY(true); void render(); });
   if (!document.querySelector('.to-top')) document.body.append(toTopButton());
   addEventListener('hashchange', () => { void render(); }, { signal });
   addEventListener('scroll', onScroll, { passive: true, signal });

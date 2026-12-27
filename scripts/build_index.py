@@ -24,7 +24,11 @@ import re
 import time
 import urllib.request
 
-BASE = "https://raw.githubusercontent.com/Sekai-World/sekai-master-db-tc-diff/main/"
+BASES = {
+    "tc": "https://raw.githubusercontent.com/Sekai-World/sekai-master-db-tc-diff/main/",
+    "jp": "https://raw.githubusercontent.com/Sekai-World/sekai-master-db-diff/main/",
+}
+BASE = BASES["tc"]
 
 
 def get(table):
@@ -266,14 +270,20 @@ def build_outlines(stories, rows, old=None):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("out", nargs="?", default="data/tc-event-index.json")
+    ap.add_argument("out", nargs="?", default=None, help="default data/{server}-event-index.json")
+    ap.add_argument("--server", choices=sorted(BASES), default="tc",
+                    help="jp (spec 2026-12-26): the JP master data; writes the index, marked server=jp, and its outlines")
     ap.add_argument("--state", default="data/pipeline-state.json")
     ap.add_argument("--chibi", default="data/chibi-index.json")
-    ap.add_argument("--outlines", default="data/tc-event-outlines.json")
+    ap.add_argument("--outlines", default=None, help="default data/{server}-event-outlines.json")
     args = ap.parse_args(argv)
-    out = args.out
+    global BASE
+    BASE = BASES[args.server]
+    out = args.out or "data/%s-event-index.json" % args.server
+    args.outlines = args.outlines or "data/%s-event-outlines.json" % args.server
     state = None
-    if os.path.exists(args.state):
+    # The `jp` flag marks TC scripts that are still Japanese; it means nothing in the JP index.
+    if args.server == "tc" and os.path.exists(args.state):
         with open(args.state, encoding="utf-8") as f:
             state = json.load(f)
     events = {e["id"]: e for e in get("events")}
@@ -311,7 +321,8 @@ def main(argv=None):
     for m in mains:
         m["jp"] = m["id"] in jp_ids_from_state(state)
 
-    data = {"events": rows, "mains": mains, "chars": char_rows, "built": time.strftime("%Y-%m-%d")}
+    # fetch_episode.py refuses an index that is not marked for its --lang: `closed` is this server's close time.
+    data = {"events": rows, "mains": mains, "chars": char_rows, "built": time.strftime("%Y-%m-%d"), "server": args.server}
     with open(out, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
     print(f"{len(rows)} events, {sum(len(r['eps']) for r in rows)} episodes, {len(mains)} main-story chapters -> {out}")
@@ -330,6 +341,9 @@ def main(argv=None):
     os.replace(tmp, args.outlines)
     print(f"{len(outlines)} event outlines -> {args.outlines}")
 
+    if args.server != "tc":
+        # One chibi catalogue for both languages: the costumes are the JP server's assets either way.
+        return
     chibi = build_chibi(get("costume2ds"), get("character2ds"))
     old = None
     if os.path.exists(args.chibi):

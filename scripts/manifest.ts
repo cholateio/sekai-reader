@@ -3,8 +3,9 @@
 import { existsSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-/** chibis/chibiNoflip appear only once a chibi set is deployed, so a site without them keeps the older shape. */
-export interface ManifestFile { episodes: string[]; bg: string[]; sd: number[]; banners: string[]; chibis?: string[]; chibiNoflip?: string[] }
+/** jp: Japanese episodes (episodes/jp/), present only once one is built.
+ *  chibis/chibiNoflip appear only once a chibi set is deployed, so a site without them keeps the older shape. */
+export interface ManifestFile { episodes: string[]; bg: string[]; sd: number[]; banners: string[]; jp?: string[]; chibis?: string[]; chibiNoflip?: string[] }
 
 const names = (dir: string, re: RegExp) =>
   existsSync(dir) ? readdirSync(dir).map(f => re.exec(f)?.[1]).filter((x): x is string => !!x).sort() : [];
@@ -38,6 +39,8 @@ export function writeManifest(pub: string, catalogue = 'data/chibi-index.json'):
     // A banner is listed only when both sizes exist (list thumbnail and event-page backdrop).
     banners: names(join(pub, 'banner'), /^([a-z0-9_]+)\.webp$/).filter(b => small.has(b)),
   };
+  const jp = names(join(pub, 'episodes', 'jp'), /^([a-z0-9_]+)\.json$/);
+  if (jp.length) m.jp = jp;
   const chibis = completeSets(join(pub, 'chibi'));
   if (chibis.length) {
     m.chibis = chibis;
