@@ -31,7 +31,8 @@ and the pipeline state has no record of.
 --lang jp (owner-approved 2026-12-26; the pipeline uses it while JAPANESE=on): the Japanese script of an event or
 episode, from storage.pjsk.moe's sekai-jp-assets only, kept apart under <out>/jp/. The index must be the JP one
 (`server: "jp"`, data/jp-event-index.json), so `closed` is the JP server's close time; a script that is not
-Japanese is rejected. Same budget, gap and one event per run.
+Japanese is rejected. Same budget, gap and one event per run. With --banners: the JP server's banners, from the same
+place, into <out>/jp/banner/.
 """
 import argparse
 import calendar
@@ -110,19 +111,23 @@ def sd_url(char_id):
     return '%s/sekai-jp-assets/bonds_honor/character/%s/%s.webp' % (MOE, name, name)
 
 
-def banner_urls(bundle):
+def banner_urls(bundle, lang='tc'):
     path = 'home/banner/%s/%s.webp' % (bundle, bundle)
+    if lang == 'jp':
+        return ['%s/sekai-jp-assets/%s' % (MOE, path)]
     return ['%s/sekai-tw-assets/%s' % (MOE, path), '%s/sekai-tc-assets/%s' % (BASE, path)]
 
 
 MAIN_BANNER_RE = re.compile(r'^main_[a-z_]+$')
 
 
-def main_banner_urls(name):
+def main_banner_urls(name, lang='tc'):
     """A main-story episode group's banner (spec 2026-12-06), same mirror order as the home banners."""
     if not MAIN_BANNER_RE.match(name):
         raise ValueError('invalid main-story banner: %r' % name)
     path = 'unit_story/%s/screen_image/banner_unit_story.webp' % name
+    if lang == 'jp':
+        return ['%s/sekai-jp-assets/%s' % (MOE, path)]
     return ['%s/sekai-tw-assets/%s' % (MOE, path), '%s/sekai-tc-assets/%s' % (BASE, path)]
 
 
@@ -443,11 +448,11 @@ def _banner_from(url, dest, fetcher):
     return 'done'
 
 
-def _banner_of(event, out, fetcher):
+def _banner_of(event, out, fetcher, lang='tc'):
     bundle = event['bundle']
     if not SID_RE.match(bundle):
         raise ValueError('invalid bundle: %r' % bundle)
-    return _banner_file(bundle, banner_urls(bundle), out, fetcher)
+    return _banner_file(bundle, banner_urls(bundle, lang), script_dir(out, lang), fetcher)
 
 
 def _banner_file(name, urls, out, fetcher):
@@ -461,16 +466,16 @@ def _banner_file(name, urls, out, fetcher):
     return 'missing' if all(st == 'missing' for st in statuses) else 'error'
 
 
-def run_banners(events, out, fetcher, mains=()):
+def run_banners(events, out, fetcher, mains=(), lang='tc'):
     """Home banners of a few events and main-story banners by name, one request per mirror each; a 404 from every
     mirror is reported as missing."""
     if len(events) + len(mains) > BANNER_MAX:
         raise ValueError('at most %d banners per run' % BANNER_MAX)
     start = fetcher.count
-    results = [{'id': e['id'], 'status': _banner_of(e, out, fetcher)} for e in events]
+    results = [{'id': e['id'], 'status': _banner_of(e, out, fetcher, lang)} for e in events]
     r = {'status': 'done', 'events': results}
     if mains:
-        r['mains'] = [{'name': n, 'status': _banner_file(n, main_banner_urls(n), out, fetcher)} for n in mains]
+        r['mains'] = [{'name': n, 'status': _banner_file(n, main_banner_urls(n, lang), script_dir(out, lang), fetcher)} for n in mains]
     r['requests'] = fetcher.count - start
     return r
 
@@ -582,7 +587,7 @@ def main(argv=None, opener=None, sleep=time.sleep, log=print, max_requests=40, n
     target.add_argument('--chibis', metavar='NAME,NAME,...',
                         help='Spine chibis (at most %d sets, two requests each) plus the shared skeleton once' % CHIBI_MAX)
     ap.add_argument('--index', default=None, help='default data/tc-event-index.json, or data/jp-event-index.json with --lang jp')
-    ap.add_argument('--lang', choices=LANGS, default='tc', help='jp: the Japanese script; SID and --event only')
+    ap.add_argument('--lang', choices=LANGS, default='tc', help='jp: the Japanese script or banner; not for --chibis')
     ap.add_argument('--chibi-index', default='data/chibi-index.json', help='chibi catalogue; --chibis only')
     ap.add_argument('--state', default='data/pipeline-state.json', help='pipeline state; --banners and --chibis only')
     ap.add_argument('--out', default='assets/raw')
@@ -590,8 +595,8 @@ def main(argv=None, opener=None, sleep=time.sleep, log=print, max_requests=40, n
     now = time.time() if now is None else now
     if args.index is None:
         args.index = 'data/%s-event-index.json' % args.lang
-    if args.lang != 'tc' and (args.banners is not None or args.chibis is not None):
-        ap.error('--lang applies to SID and --event only')
+    if args.lang != 'tc' and args.chibis is not None:
+        ap.error('--lang does not apply to --chibis')
     if args.banners is not None:
         return _main_banners(args, opener, sleep, log, now)
     if args.chibis is not None:
@@ -638,26 +643,33 @@ def _main_banners(args, opener, sleep, log, now):
         if len(set(tokens)) != len(tokens) or not all(re.match(r'^\d{1,5}$', t) or MAIN_BANNER_RE.match(t) for t in tokens):
             raise ValueError('bad id list')
         index = _load(args.index)
-        check_server(index, 'tc')
+        check_server(index, args.lang)
         by_id = {e['id']: e for e in index['events']}
         events = [by_id[int(x)] for x in tokens if x.isdigit()]
         full = _load(args.state)
-        state = full['events']
+        # The images behind an event are the same on both servers, so either language's fetch makes its JP banner due;
+        # the JP banner's own record is kept apart from the TC one.
+        fetched = [full['events'], full.get('jp') or {}] if args.lang == 'jp' else [full['events']]
+        state = fetched[-1]
+        has_assets = lambda i: any((f.get(str(i)) or {}).get('assets') == 'done' for f in fetched)
+        main_record = full.get('jpMainBanner' if args.lang == 'jp' else 'mainBanner') or {}
         today = time.strftime('%Y-%m-%d', time.gmtime(now))
         for e in events:
             st = state.get(str(e['id'])) or {}
             # A running event's banner: at most one try a day (a 404 then is not final, see bannerTriedAt).
-            early = is_running(e, now) and st.get('bannerTriedAt') != today
-            if st.get('banner') or not (st.get('assets') == 'done' or early):
+            early = args.lang == 'tc' and is_running(e, now) and st.get('bannerTriedAt') != today
+            if args.lang == 'jp' and not is_closed(e, now):
+                raise ValueError('event %d has not closed on the JP server yet' % e['id'])
+            if st.get('banner') or not (has_assets(e['id']) or early):
                 raise ValueError('event %d is not due for a banner' % e['id'])
         # Main-story banners: listed by a chapter in `mains` (no event shares its id), fetched, not yet recorded.
         chapter_of = {g.get('banner'): m for m in index.get('mains') or [] if m['id'] not in by_id for g in m.get('groups') or []}
         mains = [x for x in tokens if not x.isdigit()]
         for n in mains:
             m = chapter_of.get(n)
-            if m is None or (state.get(str(m['id'])) or {}).get('assets') != 'done' or n in (full.get('mainBanner') or {}):
+            if m is None or not has_assets(m['id']) or n in main_record:
                 raise ValueError('main-story banner %s is not due' % n)
-        r = run_banners(events, args.out, fetcher, mains)
+        r = run_banners(events, args.out, fetcher, mains, args.lang)
     except Exception as e:  # noqa: BLE001 - reported to the pipeline as a JSON line
         print(json.dumps({'status': 'error', 'requests': fetcher.count, 'events': [], 'mains': [], 'error': '%s: %s' % (type(e).__name__, e)}))
         return 1

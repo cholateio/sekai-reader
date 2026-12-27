@@ -1027,6 +1027,14 @@ class JapaneseTest(unittest.TestCase):
                     self.assertEqual(self.main(argv + ['--index', bare], opener), 1)
                     self.assertEqual(opener.requests, [])
 
+    def test_banner_of_an_event_running_on_the_jp_server_is_refused(self):
+        self.index['events'][0].update(closed='2026-07-01T00:00:00Z', date='2026-05-20')
+        with open(self.idx, 'w', encoding='utf-8') as f:
+            json.dump(self.index, f)
+        opener = FakeOpener()
+        self.assertEqual(self.banners('9', {'events': {'9': {'assets': 'done'}}}, opener), 1)
+        self.assertEqual(opener.requests, [])
+
     def test_event_still_running_on_the_jp_server_is_refused(self):
         self.index['events'][0]['closed'] = '2026-07-01T00:00:00Z'
         with open(self.idx, 'w', encoding='utf-8') as f:
@@ -1035,13 +1043,45 @@ class JapaneseTest(unittest.TestCase):
         self.assertEqual(self.main(['--event', '9', '--lang', 'jp', '--index', self.idx], opener), 1)
         self.assertEqual(opener.requests, [])
 
-    def test_lang_does_not_apply_to_banners_or_chibis(self):
-        for argv in (['--banners', '9', '--lang', 'jp'], ['--chibis', 'v2_sd_01ichika_school', '--lang', 'jp']):
-            with self.subTest(argv=argv), self.assertRaises(SystemExit):
-                import io
-                from contextlib import redirect_stderr
-                with redirect_stderr(io.StringIO()):
-                    fe.main(argv, opener=FakeOpener(), sleep=lambda s: None)
+    def test_lang_does_not_apply_to_chibis(self):
+        import io
+        from contextlib import redirect_stderr
+        with self.assertRaises(SystemExit), redirect_stderr(io.StringIO()):
+            fe.main(['--chibis', 'v2_sd_01ichika_school', '--lang', 'jp'], opener=FakeOpener(), sleep=lambda s: None)
+
+    def banners(self, arg, state, opener, index=None):
+        st = os.path.join(self.tmp.name, 'state.json')
+        with open(st, 'w', encoding='utf-8') as f:
+            json.dump(state, f)
+        return self.main(['--banners', arg, '--lang', 'jp', '--index', index or self.idx, '--state', st], opener)
+
+    def test_jp_banner_comes_from_the_jp_bucket_only_and_is_kept_under_jp(self):
+        url = 'https://storage.pjsk.moe/sekai-jp-assets/home/banner/b/b.webp'
+        self.assertEqual(fe.banner_urls('b', 'jp'), [url])
+        self.assertEqual(fe.main_banner_urls('main_idol', 'jp'),
+                         ['https://storage.pjsk.moe/sekai-jp-assets/unit_story/main_idol/screen_image/banner_unit_story.webp'])
+        # The TC server's fetch (its images are the same) or the Japanese script's makes it due; a TC banner record does not block it.
+        for state in ({'events': {'9': {'assets': 'done', 'banner': 'done'}}}, {'events': {}, 'jp': {'9': {'assets': 'done'}}}):
+            with self.subTest(state=state):
+                opener = FakeOpener({url: WEBP})
+                self.assertEqual(self.banners('9', state, opener), 0)
+                self.assertEqual([r.full_url for r in opener.requests], [url])
+                dest = os.path.join(self.out, 'jp', 'banner', 'b.webp')
+                self.assertTrue(os.path.exists(dest))
+                self.assertFalse(os.path.exists(os.path.join(self.out, 'banner', 'b.webp')))
+                os.remove(dest)
+
+    def test_jp_banner_not_due_or_from_the_tc_index_is_refused_before_any_request(self):
+        tc = os.path.join(self.tmp.name, 'tc.json')
+        with open(tc, 'w', encoding='utf-8') as f:
+            json.dump(dict(self.index, server='tc'), f)
+        done = {'events': {'9': {'assets': 'done'}}}
+        for state, index in (({'events': {}}, None), ({'events': {'9': {'assets': 'pending'}}, 'jp': {'9': {'assets': 'pending'}}}, None),
+                             (dict(done, jp={'9': {'assets': 'done', 'banner': 'missing'}}), None), (done, tc)):
+            with self.subTest(state=state, index=index):
+                opener = FakeOpener()
+                self.assertEqual(self.banners('9', state, opener, index), 1)
+                self.assertEqual(opener.requests, [])
 
 
 if __name__ == '__main__':

@@ -52,3 +52,21 @@ test('buildBanners：manifest 寫入失敗時不刪壞檔，下一輪仍會回�
   expect((await buildBanners(raw, pub, () => {})).failed).toEqual(['event_b']);
   expect(fs.existsSync(path.join(raw, 'banner', 'event_b.webp'))).toBe(false);
 });
+
+test('buildBanners：日服橫幅另放 banner/jp/，和同名的台服橫幅互不覆蓋；壞檔以 jp/ 回報、只刪自己的原檔', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'banner-'));
+  const raw = path.join(dir, 'raw'), pub = path.join(dir, 'public');
+  fs.mkdirSync(path.join(raw, 'banner'), { recursive: true });
+  fs.mkdirSync(path.join(raw, 'jp', 'banner'), { recursive: true });
+  fs.writeFileSync(path.join(raw, 'banner', 'event_a.webp'), await webp(488, 208));
+  fs.writeFileSync(path.join(raw, 'banner', 'event_b.webp'), await webp(488, 208));
+  fs.writeFileSync(path.join(raw, 'jp', 'banner', 'event_a.webp'), await webp(400, 100));
+  fs.writeFileSync(path.join(raw, 'jp', 'banner', 'event_b.webp'), 'not an image');
+  expect(await buildBanners(raw, pub, () => {})).toEqual({ built: 3, changed: true, failed: ['jp/event_b'] });
+  expect((await sharp(path.join(pub, 'banner', 'event_a.webp')).metadata()).width).toBe(488);
+  expect((await sharp(path.join(pub, 'banner', 'jp', 'event_a.webp')).metadata()).width).toBe(400);
+  expect((await sharp(path.join(pub, 'banner', 'jp', 's', 'event_a.webp')).metadata()).width).toBe(200);
+  expect(fs.existsSync(path.join(raw, 'banner', 'event_b.webp'))).toBe(true);
+  expect(fs.existsSync(path.join(raw, 'jp', 'banner', 'event_b.webp'))).toBe(false);
+  expect(JSON.parse(fs.readFileSync(path.join(pub, 'manifest.json'), 'utf8'))).toMatchObject({ banners: ['event_a', 'event_b'], jpBanners: ['event_a'] });
+});

@@ -34,7 +34,7 @@ afterEach(async () => { vi.unstubAllGlobals(); await useLang('tc'); });
 test('沒有日文話數時不出現語言開關；存過日文的讀者看到中文，但選擇保留', async () => {
   localStorage.setItem('sekai-reader:lang', '"jp"');
   await open('#library', { bg: [], sd: [], episodes: ['event_173_01'] });
-  expect(button('日本語')).toBeUndefined();
+  expect(button('日版')).toBeUndefined();
   expect(lang()).toBe('tc');
   expect(localStorage.getItem('sekai-reader:lang')).toBe('"jp"');
 });
@@ -43,7 +43,7 @@ test('切到日文：介面、網頁標題、<html lang>、目錄、話數一起
   const app = await open('#read-173-1');
   const before = { title: document.title, n: EVENTS.length, name: eventById.get(173)!.name, chrome: app.querySelector('.drawer')!.textContent };
   expect(app.querySelector('.bt')!.textContent).toBe('早安。');
-  button('日本語')!.click();
+  button('日版')!.click();
   await vi.waitFor(() => expect(document.documentElement.lang).toBe('ja'));
   await vi.waitFor(() => expect(app.querySelector('.bt')!.textContent).toBe('おはよう。'));
   expect(asked).toContain('/episodes/jp/event_173_01.json');
@@ -52,7 +52,8 @@ test('切到日文：介面、網頁標題、<html lang>、目錄、話數一起
   expect(app.textContent).not.toMatch(/劇情|設定值|這期|選單|話數列表/);
   expect(eventById.has(191)).toBe(true);
   expect(localStorage.getItem('sekai-reader:lang')).toBe('"jp"');
-  button('中文')!.click();
+  expect(document.querySelectorAll('link[data-jp-fonts]')).toHaveLength(1);
+  button('繁中')!.click();
   await vi.waitFor(() => expect(app.querySelector('.bt')!.textContent).toBe('早安。'));
   expect({ title: document.title, n: EVENTS.length, name: eventById.get(173)!.name, chrome: app.querySelector('.drawer')!.textContent }).toEqual(before);
   expect(document.documentElement.lang).toBe('zh-Hant');
@@ -88,9 +89,9 @@ test('收藏與最近閱讀兩種語言共用，換語言不改收藏的內容',
   const app = await open('#fav');
   const rows = () => [...app.querySelectorAll('.ev')].map(a => a.getAttribute('href'));
   expect(rows()).toEqual(['#event-173']);
-  button('日本語')!.click();
+  button('日版')!.click();
   await vi.waitFor(() => expect(rows()).toEqual(['#event-191', '#event-173']));
-  button('中文')!.click();
+  button('繁中')!.click();
   await vi.waitFor(() => expect(rows()).toEqual(['#event-173']));
   expect(localStorage.getItem('sekai-reader:fav')).toBe('[191,173]');
 });
@@ -107,8 +108,8 @@ test('日文角色名、團名簡稱與箱數用日文；兩種語言的名字�
 
 test('日服目錄還在載入時又按回中文：以最後一次選擇為準', async () => {
   const app = await open('#read-173-1');
-  button('日本語')!.click();
-  button('中文')!.click();
+  button('日版')!.click();
+  button('繁中')!.click();
   await tick(); await tick();
   expect(await useLang('tc')).toBe(true);
   expect(lang()).toBe('tc');
@@ -122,7 +123,7 @@ test('切換時正在載入另一話：最後只剩新語言的畫面', async ()
   const app = await open('#library');
   history.pushState(null, '', '#read-173-1');
   dispatchEvent(new HashChangeEvent('hashchange'));
-  button('日本語')!.click();
+  button('日版')!.click();
   await vi.waitFor(() => expect(app.querySelector('.bt')?.textContent).toBe('おはよう。'));
   await tick();
   expect(app.querySelectorAll('.site-header')).toHaveLength(1);
@@ -132,7 +133,21 @@ test('切換時正在載入另一話：最後只剩新語言的畫面', async ()
 test('瀏覽器擋住儲存空間時，這次開啟期間仍可切換', async () => {
   const app = await open('#library');
   const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked'); });
-  button('日本語')!.click();
+  button('日版')!.click();
   await vi.waitFor(() => expect(app.querySelector('.tabs')!.textContent).toBe('イベントメインお気に入り'));
   spy.mockRestore();
+});
+
+test('日文目錄照日期排，還不能讀的標「準備中」；橫幅先用日服的，沒有才用台服的；繁中不用日服的', async () => {
+  const b = eventById.get(173)!.bundle, other = eventById.get(172)!.bundle;
+  const app = await open('#library', { ...BOTH, banners: [b, other], jpBanners: [b] });
+  const src = (id: number) => app.querySelector(`a.ev[href="#event-${id}"] .thumb img`)?.getAttribute('src');
+  expect([src(173), src(172)]).toEqual([`/banner/s/${b}.webp`, `/banner/s/${other}.webp`]);
+  button('日版')!.click();
+  await vi.waitFor(() => expect(src(173)).toBe(`/banner/jp/s/${b}.webp`));
+  expect(src(172)).toBe(`/banner/s/${other}.webp`);
+  const rows = [...app.querySelectorAll('.list a.ev')];
+  expect(rows.map(a => a.getAttribute('href'))).toEqual(EVENTS.map(e => `#event-${e.id}`));
+  expect(rows.filter(a => !a.classList.contains('na')).map(a => a.getAttribute('href'))).toEqual(['#event-191', '#event-173']);
+  expect(app.querySelector('.na-tag')!.textContent).toBe('準備中');
 });

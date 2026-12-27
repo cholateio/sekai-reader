@@ -12,7 +12,7 @@ import type { RawScenario } from '../../src/scenario/types';
 import { validateStoryboard } from '../../src/storyboard/validate';
 import { collectBatches, PROMPT_VERSION, reconcile, requeueForPrompt, submitDue, type DirectorDeps } from './director';
 import {
-  authorizeDirect, BANNER_MAX, bannerLane, isRunning, mainBannerLane, recordMainBanner, chibiDue, chibiLane, dayOf, dueEpisodes, loadState, pickEvent, recordBanner, recordChibi, recordChibiLane, recordChibiSkel, recordFetch, saveState, seedState,
+  authorizeDirect, BANNER_MAX, bannerLane, isRunning, jpBannerLane, mainBannerLane, recordJpBanner, recordMainBanner, chibiDue, chibiLane, dayOf, dueEpisodes, loadState, pickEvent, recordBanner, recordChibi, recordChibiLane, recordChibiSkel, recordFetch, saveState, seedState,
   spentToday, syncIndex, syncJp,
   type FetchStatus, type IndexFile, type PipelineState,
 } from './state';
@@ -43,9 +43,12 @@ export interface RunDeps {
   /** Whether the committed storyboard suits that language's script; null when there is no board yet. */
   boardFits?(sid: string, lang: Lang): boolean | null;
   /** Banner lane (spec 2026-11-07): home banners of at most 4 events, one request each. */
-  fetchBanners(ids: number[], mains?: string[]): Promise<BannersResult>;
-  /** Converts raw banners that have no public copy yet and rewrites the manifest; failed = undecodable bundles. */
+  fetchBanners(ids: number[], mains?: string[], lang?: Lang): Promise<BannersResult>;
+  /** Converts raw banners that have no public copy yet and rewrites the manifest; failed = undecodable bundles
+   *  (jp/{bundle} for the JP server's). */
   buildBanners(): Promise<{ ok: boolean; built: number; changed: boolean; failed: string[] }>;
+  /** Whether a fetched banner's raw file is still on disk (build_banners deletes undecodable ones). */
+  hasRawBanner?(name: string, lang: Lang): boolean;
   /** Chibi lane (spec 2026-11-18): at most 4 sets, two requests each, plus the shared skeleton once. */
   fetchChibis(names: string[], catalogue: string): Promise<ChibisResult>;
   /** data/chibi-index.json as committed at HEAD, never the copy this run just rebuilt from the master data; null when absent. */
@@ -172,7 +175,8 @@ export function workReasons(s: PipelineState, index: IndexFile, o: RunOptions, e
   const picked = pickEvent(s, index, { backfill: env.backfill, now, forced: o.event, jp });
   if (picked) why.push(`event ${picked.id} (${picked.reason}${picked.lang ? ', Japanese' : ''})`);
   const events = bannerLane(s, index, now);
-  if (events.length || mainBannerLane(s, index, BANNER_MAX - events.length).length) why.push('banners due');
+  const jpDue = jp ? jpBannerLane(s, jp, BANNER_MAX, now) : null;
+  if (events.length || mainBannerLane(s, index, BANNER_MAX - events.length).length || jpDue?.ids.length || jpDue?.mains.length) why.push('banners due');
   if (env.chibis && chibiDue(s, chibiNames, dayOf(now))) why.push('chibis due');
   if (s.pendingDeploy) why.push('deploy pending');
   if (s.batches.length) why.push('batches in flight');
@@ -229,7 +233,7 @@ async function fetchPhase(d: RunDeps, o: RunOptions, s: PipelineState, index: In
       d.log(`rejected scripts to remove from R2: ${gone.join(', ')}`);
     }
   }
-  await bannerPhase(d, s, index, sum);
+  await bannerPhase(d, s, index, jp, sum);
   await chibiPhase(d, s, sum);
   const pc = await d.publishChibis();
   if (pc.copied > 0 || pc.changed) { s.pendingDeploy = true; d.log(`publish chibis: ${pc.copied} files copied`); }
@@ -244,7 +248,7 @@ async function fetchPhase(d: RunDeps, o: RunOptions, s: PipelineState, index: In
 }
 
 // After the queue, so an event whose images were fetched this hour gets its banner now.
-async function bannerPhase(d: RunDeps, s: PipelineState, index: IndexFile, sum: RunSummary) {
+async function bannerPhase(d: RunDeps, s: PipelineState, index: IndexFile, jp: IndexFile | null, sum: RunSummary) {
   const b: NonNullable<RunSummary['banners']> = { requests: 0, done: [], missing: [], built: 0 };
   sum.banners = b;
   const now = d.now();
@@ -282,20 +286,54 @@ async function bannerPhase(d: RunDeps, s: PipelineState, index: IndexFile, sum: 
       else if (m.status === 'missing') b.missing.push(m.name);
     }
   }
+  if (jp) await jpBanners(d, s, jp, BANNER_MAX - lane.length - mains.length, sum, b);
   const built = await d.buildBanners();
   if (built.ok) delete s.bannerBuildFailed;
   else { s.bannerBuildFailed = true; d.log('build banners failed'); }
   b.built = built.built;
   if (built.built > 0 || built.changed) s.pendingDeploy = true;
-  // build_banners deleted these raw files; forget the record so the lane fetches them again.
-  for (const bundle of built.failed) {
-    const ev = index.events.find(e => e.bundle === bundle);
-    const st = ev && s.events[String(ev.id)];
+  // Keys as in b.done: an event id or main-story banner name, with jp/ before the JP server's.
+  const forget = (key: string) => {
+    const isJp = key.startsWith('jp/'), k = isJp ? key.slice(3) : key;
+    const mains = isJp ? s.jpMainBanner : s.mainBanner;
+    if (mains?.[k] === 'done') { delete mains[k]; return; }
+    const st: { banner?: string; bannerTriedAt?: string } | undefined = isJp ? s.jp?.[k] : s.events[k];
     if (st?.banner === 'done') delete st.banner;
     // A running event refetches the next day, not every hour.
+    const ev = isJp ? undefined : index.events.find(e => String(e.id) === k);
     if (st && ev && isRunning(ev, now)) st.bannerTriedAt = dayOf(d.now());
-    if (s.mainBanner?.[bundle] === 'done') delete s.mainBanner[bundle];
-    d.log(`banner ${bundle} could not be decoded; refetching`);
+  };
+  // build_banners deleted these raw files; forget the record so the lane fetches them again.
+  for (const name of built.failed) {
+    const isJp = name.startsWith('jp/'), bundle = isJp ? name.slice(3) : name;
+    const ev = (isJp ? jp : index)?.events.find(e => e.bundle === bundle);
+    forget(ev ? `${isJp ? 'jp/' : ''}${ev.id}` : name);
+    d.log(`banner ${name} could not be decoded; refetching`);
+  }
+  // No usable report: it may have died after deleting a bad file and before naming it, which would leave that banner
+  // recorded as fetched for good. A raw file that is still there only needs the build again.
+  if (!built.ok) for (const key of b.done.map(String)) {
+    const isJp = key.startsWith('jp/'), k = isJp ? key.slice(3) : key;
+    const name = (isJp ? jp : index)?.events.find(e => String(e.id) === k)?.bundle ?? k;
+    if (d.hasRawBanner?.(name, isJp ? 'jp' : 'tc') === false) forget(key);
+  }
+}
+
+/** The JP server's banners, a run of the fetch script of their own; TC and JP together stay within BANNER_MAX. */
+async function jpBanners(d: RunDeps, s: PipelineState, jp: IndexFile, room: number, sum: RunSummary, b: NonNullable<RunSummary['banners']>) {
+  const { ids, mains } = jpBannerLane(s, jp, room, d.now());
+  if (!ids.length && !mains.length) return;
+  if (sum.picked || room < BANNER_MAX) await d.sleep(BANNER_GAP_MS);
+  saveState(d.statePath, s);
+  const r = await d.fetchBanners(ids, mains, 'jp');
+  b.requests += r.requests;
+  d.log(`Japanese banners: ${r.status}, ${r.requests} requests`);
+  if (r.status === 'error') { d.log(`Japanese banners error: ${r.error ?? ''}`); return; }
+  const got = [...r.events.filter(e => ids.includes(e.id)).map(e => ({ key: e.id as number | string, status: e.status })),
+    ...(r.mains ?? []).filter(m => mains.includes(m.name)).map(m => ({ key: m.name as number | string, status: m.status }))];
+  for (const { key, status } of got) {
+    recordJpBanner(s, key, status);
+    if (status !== 'error') b[status].push(`jp/${key}`);
   }
 }
 
@@ -384,9 +422,9 @@ export function spawnFetch(script: string, log: (line: string) => void): (id: nu
   };
 }
 
-export function spawnBanners(script: string, log: (line: string) => void): (ids: number[], mains?: string[]) => Promise<BannersResult> {
-  return async (ids, mains = []) => {
-    const r = await run('python3', [script, '--banners', [...ids, ...mains].join(',')], 5 * 60e3);
+export function spawnBanners(script: string, log: (line: string) => void): (ids: number[], mains?: string[], lang?: Lang) => Promise<BannersResult> {
+  return async (ids, mains = [], lang = 'tc') => {
+    const r = await run('python3', [script, '--banners', [...ids, ...mains].join(','), ...(lang === 'jp' ? ['--lang', 'jp'] : [])], 5 * 60e3);
     const lines = r.stdout.split('\n').map(l => l.trim()).filter(Boolean);
     for (const l of lines.slice(0, -1)) log(l);
     if (r.stderr.trim()) log(r.stderr.trim().split('\n').slice(-5).join('\n'));
@@ -521,6 +559,7 @@ function realDeps(): RunDeps {
         return { ok: false, built: 0, changed: false, failed: [] };
       }
     },
+    hasRawBanner: (name, lang) => fs.existsSync(path.join('assets', 'raw', ...(lang === 'jp' ? ['jp'] : []), 'banner', `${name}.webp`)),
     publishChibis: async () => {
       const r = await run('npx', ['tsx', 'scripts/publish_chibis.ts'], 5 * 60e3);
       if (r.code !== 0) log(`publish chibis failed: exit ${r.code} ${r.stderr.trim().split('\n').slice(-3).join(' ')}`);
@@ -559,7 +598,7 @@ function realDeps(): RunDeps {
 const HELP = `usage: tsx scripts/pipeline/run.ts <phase> [--event N] [--direct N]
 phases:
   plan           add new index events, flag a deploy if site sources changed, report whether this run has work (work=)
-  fetch          update the queue, fetch at most one event or main-story chapter, build its episodes, then up to 4 event or main-story banners,
+  fetch          update the queue, fetch at most one event or main-story chapter, build its episodes, then up to 4 event or main-story banners (TC and JP together),
                  (CHIBIS=on) up to 4 Spine chibi sets, and rebuild the published episodes when the parser or
                  chibi catalogue changed
   direct         reconcile and collect storyboard batches, submit due episodes (needs ANTHROPIC_API_KEY)

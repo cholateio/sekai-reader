@@ -10,9 +10,19 @@
   --font-body: "LXGW WenKai TC", "Iansui", "Klee One", "Noto Sans TC", sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   --font-heavy: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  --font-round: "Huninn", var(--font-body);
   --reader-size: 14px;
   --knob: #ffffff; --knob-on: #ffffff;
   color-scheme: light;
+}
+/* Japanese site: TC fonts centre 、。 in their box, Japanese sets them bottom-left. These are the Japanese originals
+   LXGW WenKai and Huninn were drawn from, so the look stays; loaded by jpFonts in src/app/language.ts. No TC web font
+   in the stacks: it would download while the Japanese one loads. */
+:root:lang(ja) {
+  --font-display: "Klee One", "Hiragino Sans", "Yu Gothic", serif;
+  --font-body: "Klee One", "Hiragino Sans", "Yu Gothic", sans-serif;
+  --font-heavy: "Noto Sans JP", "Hiragino Sans", "Yu Gothic", system-ui, sans-serif;
+  --font-round: "Kosugi Maru", var(--font-body);
 }
 /* Dark theme (owner, 2026-11-08): the same slate family as the light ink, lifted for contrast; set on <html>
    by src/app/theme.ts and the inline script in index.html. The comic keeps its white panels and black frames. */

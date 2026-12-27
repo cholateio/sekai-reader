@@ -8,6 +8,15 @@ import { lang, setShown, t, type Lang } from './lang';
 import type { Manifest } from './load';
 import { prefs } from './storage';
 
+const JP_FONTS = 'https://fonts.googleapis.com/css2?family=Klee+One:wght@600&family=Kosugi+Maru&family=Noto+Sans+JP:wght@900&display=swap';
+
+/** The Japanese faces app.css names under :lang(ja); only readers who choose Japanese ask for them.
+ *  Klee One comes in 600 only, so it also serves normal text: its 400 is much thinner than LXGW WenKai TC. */
+function jpFonts(): void {
+  if (document.head.querySelector('link[data-jp-fonts]')) return;
+  document.head.append(h('link', { rel: 'stylesheet', href: JP_FONTS, 'data-jp-fonts': '' }));
+}
+
 let latest = 0;
 
 /** True when the page is now in `l`. False when the catalogue could not be loaded, or a later call came in while it
@@ -17,6 +26,7 @@ export async function useLang(l: Lang): Promise<boolean> {
   if (l === lang()) return true;
   let index: CatalogIndex | null = null;
   if (l === 'jp') {
+    jpFonts();
     try { index = (await import('../../data/jp-event-index.json')).default as unknown as CatalogIndex; } catch { return false; }
     if (mine !== latest) return false;
     aliasCharacters(index.chars);
@@ -34,13 +44,13 @@ export function offerLang(m: Manifest, redraw: () => void): void {
   rerender = redraw;
 }
 
-const NAMES: [Lang, string][] = [['tc', '中文'], ['jp', '日本語']];
+const NAMES: [Lang, string][] = [['tc', '繁中'], ['jp', '日版']];
 
-/** Drawer row 「語言 中文｜日本語」, on every page; nothing until a Japanese episode is deployed. */
+/** Drawer row 「語言 繁中｜日版」, on every page; nothing until a Japanese episode is deployed. */
 export function langControl(): HTMLElement[] {
   if (!offered) return [];
   const btns = NAMES.map(([l, name]) => h('button', {
-    class: 'seg-btn', type: 'button', lang: l === 'jp' ? 'ja' : 'zh-Hant', 'aria-pressed': String(l === lang()),
+    class: 'seg-btn', type: 'button', 'aria-pressed': String(l === lang()),
     onclick: async () => {
       const was = lang();
       if (!(await useLang(l))) return;

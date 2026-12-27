@@ -17,7 +17,11 @@ export interface FetchState {
 }
 /** Japanese scripts of an event (spec 2026-12-26). eps: storyboard states, held here only until the TC index lists
  *  the event; syncIndex then moves them to its EventState, so an episode has exactly one storyboard state. */
-export interface JpState extends FetchState { eps?: Record<string, EpState> }
+export interface JpState extends FetchState {
+  eps?: Record<string, EpState>;
+  /** The JP server's home banner (owner-approved 2026-12-27): done = fetched; missing = 404, never asked again. */
+  banner?: 'done' | 'missing';
+}
 export interface EventState extends FetchState {
   /** Home banner (spec 2026-11-07): done = fetched; missing = 404, never asked again. Unset = not tried yet. */
   banner?: 'done' | 'missing';
@@ -46,6 +50,8 @@ export interface PipelineState {
   chibiPublishFailed?: boolean;
   /** Main-story banners (spec 2026-12-06), by banner name: done = fetched; missing = 404 from every mirror, never asked again. */
   mainBanner?: Record<string, 'done' | 'missing'>;
+  /** The same for the JP server's main-story banners. */
+  jpMainBanner?: Record<string, 'done' | 'missing'>;
   /** Spine chibis (spec 2026-11-18), by chibi name: done = both files fetched; missing = 404, never asked again. */
   chibi?: Record<string, 'done' | 'missing'>;
   /** The skeleton all chibis share; missing stops the lane. */
@@ -352,6 +358,33 @@ export function recordBanner(s: PipelineState, id: number, status: 'done' | 'mis
   if (status === 'error') return;
   delete e.bannerTriedAt;
   e.banner = status;
+  if (status === 'done') s.pendingDeploy = true;
+}
+
+/** The JP server's banners (owner-approved 2026-12-27), for the slots the TC ones left: newest event first, then the
+ *  main stories. The images are the same on both servers, so the TC fetch or the Japanese one makes a banner due;
+ *  a running JP event is not asked early. */
+export function jpBannerLane(s: PipelineState, jp: IndexFile, room: number, now: Date): { ids: number[]; mains: string[] } {
+  if (room <= 0) return { ids: [], mains: [] };
+  const fetched = (id: number) => [s.events[String(id)], s.jp?.[String(id)]].some(x => x?.assets === 'done');
+  const ids = byNewest(jp).filter(e => {
+    const st = s.jp?.[String(e.id)];
+    return st && !st.banner && isClosed(e, now) && fetched(e.id);
+  }).slice(0, room).map(e => e.id);
+  const mains = [...new Set(mainsOf(jp).filter(m => fetched(m.id)).flatMap(m => (m.groups ?? []).map(g => g.banner)))]
+    .filter(n => MAIN_BANNER_NAME.test(n) && !s.jpMainBanner?.[n]).slice(0, room - ids.length);
+  return { ids, mains };
+}
+
+/** key: an event id or a main-story banner name; an error is not recorded, so it is asked again. */
+export function recordJpBanner(s: PipelineState, key: number | string, status: 'done' | 'missing' | 'error'): void {
+  if (status === 'error') return;
+  if (typeof key === 'string') (s.jpMainBanner ??= {})[key] = status;
+  else {
+    const e = s.jp?.[String(key)];
+    if (!e) throw new Error(`unknown Japanese event ${key}`);
+    e.banner = status;
+  }
   if (status === 'done') s.pendingDeploy = true;
 }
 

@@ -5,7 +5,7 @@ import { expect, test } from 'vitest';
 import { collectBatches, submitDue, type DirectorDeps } from '../scripts/pipeline/director';
 import { runOnce, type RunDeps } from '../scripts/pipeline/run';
 import {
-  allEps, authorizeDirect, dueEpisodes, pickEvent, recordFetch, seedState, syncIndex, syncJp, loadState,
+  allEps, authorizeDirect, dueEpisodes, jpBannerLane, pickEvent, recordFetch, recordJpBanner, seedState, syncIndex, syncJp, loadState,
   type IndexEvent, type IndexFile, type PipelineState,
 } from '../scripts/pipeline/state';
 import { rebuildEpisodes } from '../scripts/rebuild_episodes';
@@ -180,4 +180,60 @@ test('分鏡批次：請求編號帶語言，失聯後重新認領仍用日文�
   s.batches = [{ id: 'b1', day: '2026-12-26', sids: [], estUsd: 0, adopted: true }];
   await collectBatches(d, s);
   expect(read).toEqual(['event_191_01 jp', 'event_191_02 jp']);
+});
+
+test('日服橫幅：任一語言抓過素材、日服已結束的才抓，新的先，主線補滿名額；記錄過的不再問', () => {
+  const s = state();
+  const jp: IndexFile = { ...JP, mains: [{ ...main, groups: [{ banner: 'main_idol' }, { banner: 'main_street' }, { banner: '../x' }] }] };
+  expect(jpBannerLane(s, jp, 4, NOW)).toEqual({ ids: [187], mains: ['main_idol', 'main_street'] });
+  s.jp!['230'].assets = 'done'; // still running in Japan: never asked, whatever the state says
+  done(s, 191, 'jp');
+  expect(jpBannerLane(s, jp, 4, NOW)).toEqual({ ids: [191, 187], mains: ['main_idol', 'main_street'] });
+  expect(jpBannerLane(s, jp, 1, NOW)).toEqual({ ids: [191], mains: [] });
+  expect(jpBannerLane(s, jp, 0, NOW)).toEqual({ ids: [], mains: [] });
+  recordJpBanner(s, 191, 'missing'); recordJpBanner(s, 187, 'error'); recordJpBanner(s, 'main_idol', 'done');
+  expect(jpBannerLane(s, jp, 4, NOW)).toEqual({ ids: [187], mains: ['main_street'] });
+  expect(s.events['187'].banner).toBeUndefined();
+});
+
+test('產線：台服橫幅先抓，日服用剩下的名額並另外記錄；壞檔只忘掉日服那一筆；開關沒開不抓', async () => {
+  for (const on of [true, false]) {
+    const t = deps(on, JP);
+    const asked: unknown[] = [];
+    t.d.fetchBanners = async (ids, mains = [], lang) => {
+      asked.push([ids, mains, lang]);
+      return { status: 'done', requests: ids.length, events: ids.map(id => ({ id, status: 'done' as const })) };
+    };
+    t.d.buildBanners = async () => ({ ok: true, built: 2, changed: true, failed: on ? ['jp/b191'] : [] });
+    const r = await runOnce(t.d, { phase: 'fetch' });
+    // 188 is running on the TC server: its TC banner is asked early.
+    expect(asked[0]).toEqual([[188, 187], [], undefined]);
+    expect(asked.slice(1)).toEqual(on ? [[[191, 187], [], 'jp']] : []);
+    expect(r.banners!.done).toEqual(on ? [188, 187, 'jp/191', 'jp/187'] : [188, 187]);
+    const s = loadState(t.d.statePath)!;
+    expect(s.events['187'].banner).toBe('done');
+    expect(on ? [s.jp!['191'].banner, s.jp!['187'].banner] : s.jp).toEqual(on ? [undefined, 'done'] : undefined);
+  }
+});
+
+test('產線：轉檔沒有回報就中斷時，原檔已不見的橫幅（兩種語言、活動與主線）下一輪再問，原檔還在的不問', async () => {
+  const t = deps(true, JP);
+  const withMain = (i: IndexFile) => JSON.stringify({ ...i, events: i.events.filter(e => e.id === 187), mains: [{ ...main, groups: [{ banner: 'main_idol' }] }] });
+  fs.writeFileSync(t.d.indexPath, withMain(TC));
+  fs.writeFileSync(t.d.jpIndexPath!, withMain(JP));
+  const asked: unknown[] = [];
+  t.d.fetchBanners = async (ids, mains = [], lang = 'tc') => {
+    asked.push([lang, ids, mains]);
+    return { status: 'done', requests: 0, events: ids.map(id => ({ id, status: 'done' as const })), mains: mains.map(name => ({ name, status: 'done' as const })) };
+  };
+  const all = [['tc', [187], ['main_idol']], ['jp', [187], ['main_idol']]];
+  t.d.buildBanners = async () => ({ ok: false, built: 0, changed: false, failed: [] });
+  const checked: string[] = [];
+  t.d.hasRawBanner = (name, lang) => { checked.push(`${lang} ${name}`); return lang === 'tc' && name === 'b187'; };
+  await runOnce(t.d, { phase: 'fetch' });
+  expect(checked).toEqual(['tc b187', 'tc main_idol', 'jp b187', 'jp main_idol']);
+  t.d.buildBanners = async () => ({ ok: true, built: 4, changed: true, failed: [] });
+  await runOnce(t.d, { phase: 'fetch' });
+  await runOnce(t.d, { phase: 'fetch' });
+  expect(asked).toEqual([...all, ['tc', [], ['main_idol']], all[1]]);
 });

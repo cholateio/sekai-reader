@@ -1,6 +1,6 @@
 import { h } from '../../render/dom';
 import { bannerOf, BUILT, EVENTS, eventLabel, isMain, MAINS, UNITS, unitOf, unitShort, type EventInfo } from '../catalog';
-import { t } from '../lang';
+import { lang, t } from '../lang';
 import { EMPTY_QUERY, filterEvents, isFiltered, toHash, type LibraryQuery } from '../filter';
 import { favIds } from '../favs';
 import { bannerUrl, isReadable, type Manifest } from '../load';
@@ -33,7 +33,8 @@ function tabs(current: Tab): HTMLElement {
 /**
  * Rows for a list of stories. A story with nothing readable yet keeps its banner and says 「尚未提供」 inside its
  * own card (owner, 2026-12-06). `later` says where those go: 'first' (the event list: in practice only the running
- * event), 'last' (after the readable ones), or 'keep' (the rows' own order). Each group keeps its order.
+ * event), 'last' (after the readable ones), or 'keep' (the rows' own order: also the Japanese event list, where most
+ * events are still being filled in and would bury the readable ones). Each group keeps its order.
  */
 function storyRows(rows: EventInfo[], manifest: Manifest, meta: (e: EventInfo) => HTMLElement[], num: (e: EventInfo) => string | null, later: 'first' | 'last' | 'keep'): HTMLElement[] {
   const row = (e: EventInfo, na: boolean) => h('a', { class: na ? 'ev na' : 'ev', href: `#event-${e.id}`, style: `--tone:${e.color || unitOf(e.unit)[1]}` },
@@ -107,7 +108,7 @@ export function viewLibrary(manifest: Manifest, initial: LibraryQuery = EMPTY_QU
     const rows = filterEvents(EVENTS, qy);
     count.hidden = !isFiltered(qy);
     count.replaceChildren(t().matches(rows.length), clearLink());
-    list.replaceChildren(...(rows.length ? storyRows(rows, manifest, eventMeta, e => `#${e.id}`, 'first')
+    list.replaceChildren(...(rows.length ? storyRows(rows, manifest, eventMeta, e => `#${e.id}`, lang() === 'jp' ? 'keep' : 'first')
       : [h('p', { class: 'empty' }, t().noMatch, h('br'), clearLink())]));
     // No 「全部」 chip: nothing pressed means all units; tapping the pressed chip again clears it.
     const unitChips = Object.entries(UNITS).filter(([k]) => k !== 'piapro').map(([k, [, c]]) => h('button', {
