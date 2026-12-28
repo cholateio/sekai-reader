@@ -8663,7 +8663,7 @@
   "msgbatch_01BXPyomHWuAZDAFe3peZxnV": "2026-12-28",
   "msgbatch_01SLwAuEV2xEphsWdE4WzoQ9": "2026-12-28"
  },
- "pendingDeploy": false,
+ "pendingDeploy": true,
  "promptVersion": "v4-caps",
  "deployedSite": "269a5499876ad1f1712b776d5462e22262ba8fa6af6b0c4d86006e8ef6380d83",
  "chibiSkel": "done",
@@ -9405,17 +9405,20 @@
   "121": {
    "kind": "old",
    "assets": "pending",
-   "failures": 0
+   "failures": 0,
+   "banner": "done"
   },
   "122": {
    "kind": "old",
    "assets": "pending",
-   "failures": 0
+   "failures": 0,
+   "banner": "done"
   },
   "123": {
    "kind": "old",
    "assets": "pending",
-   "failures": 0
+   "failures": 0,
+   "banner": "done"
   },
   "124": {
    "kind": "old",
@@ -10350,42 +10353,44 @@
   },
   "205": {
    "kind": "new",
-   "assets": "pending",
+   "assets": "done",
    "failures": 0,
    "eps": {
     "wl_3rd_group2_01": {
-     "s": "manual",
+     "s": "none",
      "tries": 0
     },
     "wl_3rd_group2_02": {
-     "s": "manual",
+     "s": "none",
      "tries": 0
     },
     "wl_3rd_group2_03": {
-     "s": "manual",
+     "s": "none",
      "tries": 0
     },
     "wl_3rd_group2_04": {
-     "s": "manual",
+     "s": "none",
      "tries": 0
     },
     "wl_3rd_group2_05": {
-     "s": "manual",
+     "s": "none",
      "tries": 0
     },
     "wl_3rd_group2_06": {
-     "s": "manual",
+     "s": "none",
      "tries": 0
     },
     "wl_3rd_group2_07": {
-     "s": "manual",
+     "s": "none",
      "tries": 0
     },
     "wl_3rd_group2_08": {
-     "s": "manual",
+     "s": "none",
      "tries": 0
     }
-   }
+   },
+   "assetsAt": "2026-12-28T05:26:08.770Z",
+   "banner": "done"
   },
   "206": {
    "kind": "new",
