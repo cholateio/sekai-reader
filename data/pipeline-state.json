@@ -8663,7 +8663,7 @@
   "msgbatch_01BXPyomHWuAZDAFe3peZxnV": "2026-12-28",
   "msgbatch_01SLwAuEV2xEphsWdE4WzoQ9": "2026-12-28"
  },
- "pendingDeploy": false,
+ "pendingDeploy": true,
  "promptVersion": "v4-caps",
  "deployedSite": "269a5499876ad1f1712b776d5462e22262ba8fa6af6b0c4d86006e8ef6380d83",
  "chibiSkel": "done",
@@ -9240,17 +9240,20 @@
   "88": {
    "kind": "old",
    "assets": "pending",
-   "failures": 0
+   "failures": 0,
+   "banner": "done"
   },
   "89": {
    "kind": "old",
    "assets": "pending",
-   "failures": 0
+   "failures": 0,
+   "banner": "done"
   },
   "90": {
    "kind": "old",
    "assets": "pending",
-   "failures": 0
+   "failures": 0,
+   "banner": "done"
   },
   "91": {
    "kind": "old",
@@ -9958,42 +9961,44 @@
   },
   "194": {
    "kind": "new",
-   "assets": "pending",
+   "assets": "done",
    "failures": 0,
    "eps": {
     "event_194_01": {
-     "s": "manual",
+     "s": "none",
      "tries": 0
     },
     "event_194_02": {
-     "s": "manual",
+     "s": "none",
      "tries": 0
     },
     "event_194_03": {
-     "s": "manual",
+     "s": "none",
      "tries": 0
     },
     "event_194_04": {
-     "s": "manual",
+     "s": "none",
      "tries": 0
     },
     "event_194_05": {
-     "s": "manual",
+     "s": "none",
      "tries": 0
     },
     "event_194_06": {
-     "s": "manual",
+     "s": "none",
      "tries": 0
     },
     "event_194_07": {
-     "s": "manual",
+     "s": "none",
      "tries": 0
     },
     "event_194_08": {
-     "s": "manual",
+     "s": "none",
      "tries": 0
     }
-   }
+   },
+   "assetsAt": "2026-12-28T16:26:26.731Z",
+   "banner": "done"
   },
   "195": {
    "kind": "new",
