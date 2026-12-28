@@ -11,7 +11,7 @@
   "2026-12-10": 0.462902,
   "2026-12-22": 0.571212,
   "2026-12-27": 15.719442,
-  "2026-12-28": 2.875166
+  "2026-12-28": 2.322136
  },
  "events": {
   "1": {
@@ -8621,24 +8621,7 @@
    "assetsAt": "2026-12-05T22:25:37.059Z"
   }
  },
- "batches": [
-  {
-   "id": "msgbatch_01SLwAuEV2xEphsWdE4WzoQ9",
-   "day": "2026-12-28",
-   "eventId": 207,
-   "sids": [
-    "wl_3rd_group3_01",
-    "wl_3rd_group3_02",
-    "wl_3rd_group3_03",
-    "wl_3rd_group3_04",
-    "wl_3rd_group3_05",
-    "wl_3rd_group3_06",
-    "wl_3rd_group3_07"
-   ],
-   "estUsd": 1.224812,
-   "promptVersion": "v4-caps"
-  }
- ],
+ "batches": [],
  "knownBatches": {
   "msgbatch_014gMnYJbyD88BkJ6yyb1nyr": "2026-12-05",
   "msgbatch_01E1r11Jq21NJdM7a5VWyN5S": "2026-12-05",
@@ -8680,7 +8663,7 @@
   "msgbatch_01BXPyomHWuAZDAFe3peZxnV": "2026-12-28",
   "msgbatch_01SLwAuEV2xEphsWdE4WzoQ9": "2026-12-28"
  },
- "pendingDeploy": false,
+ "pendingDeploy": true,
  "promptVersion": "v4-caps",
  "deployedSite": "66d44547bf05ee3bf473de423035a85ecbe6d3ef655262024f4a852a264fa1cf",
  "chibiSkel": "done",
@@ -9437,17 +9420,20 @@
   "124": {
    "kind": "old",
    "assets": "pending",
-   "failures": 0
+   "failures": 0,
+   "banner": "done"
   },
   "125": {
    "kind": "old",
    "assets": "pending",
-   "failures": 0
+   "failures": 0,
+   "banner": "done"
   },
   "126": {
    "kind": "old",
    "assets": "pending",
-   "failures": 0
+   "failures": 0,
+   "banner": "done"
   },
   "127": {
    "kind": "old",
@@ -10403,42 +10389,44 @@
   },
   "206": {
    "kind": "new",
-   "assets": "pending",
+   "assets": "done",
    "failures": 0,
    "eps": {
     "event_206_01": {
-     "s": "manual",
+     "s": "none",
      "tries": 0
     },
     "event_206_02": {
-     "s": "manual",
+     "s": "none",
      "tries": 0
     },
     "event_206_03": {
-     "s": "manual",
+     "s": "none",
      "tries": 0
     },
     "event_206_04": {
-     "s": "manual",
+     "s": "none",
      "tries": 0
     },
     "event_206_05": {
-     "s": "manual",
+     "s": "none",
      "tries": 0
     },
     "event_206_06": {
-     "s": "manual",
+     "s": "none",
      "tries": 0
     },
     "event_206_07": {
-     "s": "manual",
+     "s": "none",
      "tries": 0
     },
     "event_206_08": {
-     "s": "manual",
+     "s": "none",
      "tries": 0
     }
-   }
+   },
+   "assetsAt": "2026-12-28T04:26:06.477Z",
+   "banner": "done"
   },
   "207": {
    "kind": "new",
@@ -10446,31 +10434,31 @@
    "failures": 0,
    "eps": {
     "wl_3rd_group3_01": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "wl_3rd_group3_02": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "wl_3rd_group3_03": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "wl_3rd_group3_04": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "wl_3rd_group3_05": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "wl_3rd_group3_06": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     },
     "wl_3rd_group3_07": {
-     "s": "batch",
+     "s": "done",
      "tries": 1
     }
    },
