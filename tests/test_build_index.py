@@ -1,7 +1,10 @@
+import io
 import json
 import os
 import sys
 import unittest
+import urllib.error
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'scripts'))
 import build_index as bi  # noqa: E402
@@ -23,6 +26,28 @@ def story(i):
 EVENTS = {9: ev(9, 10 * DAY), 12: ev(12, 50 * DAY), 20: ev(20, 200 * DAY)}
 STORIES = [story(9), story(12), story(20)]
 UNITS = [{'id': 1, 'gameCharacterId': 1, 'unit': 'light_sound', 'colorCode': '#33aaee'}]
+
+
+class GetRetryTest(unittest.TestCase):
+    def run_get(self, answers):
+        with mock.patch.object(bi.urllib.request, 'urlopen', side_effect=answers) as u, \
+                mock.patch.object(bi.time, 'sleep') as sl, mock.patch('builtins.print'):
+            try:
+                return bi.get('events'), u.call_count, sl.call_count
+            except urllib.error.HTTPError as e:
+                return e.code, u.call_count, sl.call_count
+
+    def err(self, code):
+        return urllib.error.HTTPError('u', code, 'x', {}, None)
+
+    def test_a_passing_503_is_asked_again(self):
+        self.assertEqual(self.run_get([self.err(503), self.err(503), io.BytesIO(b'[1]')]), ([1], 3, 2))
+
+    def test_a_lasting_503_still_fails(self):
+        self.assertEqual(self.run_get([self.err(503)] * 9), (503, 5, 4))
+
+    def test_a_404_is_not_retried(self):
+        self.assertEqual(self.run_get([self.err(404)] * 9), (404, 1, 0))
 
 
 class BuildRowsTest(unittest.TestCase):

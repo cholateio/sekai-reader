@@ -22,6 +22,7 @@ import json
 import os
 import re
 import time
+import urllib.error
 import urllib.request
 
 BASES = {
@@ -31,9 +32,22 @@ BASES = {
 BASE = BASES["tc"]
 
 
+# raw.githubusercontent.com now and then answers 503 (Backend.max_conn reached) for a moment.
+RETRY_WAITS = (5, 15, 30, 60)
+
+
 def get(table):
-    with urllib.request.urlopen(BASE + table + ".json", timeout=60) as r:
-        return json.load(r)
+    for wait in (*RETRY_WAITS, None):
+        try:
+            with urllib.request.urlopen(BASE + table + ".json", timeout=60) as r:
+                return json.load(r)
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
+            # Any other HTTP status (a removed table is 404) will not change by asking again.
+            passing = not isinstance(e, urllib.error.HTTPError) or e.code == 429 or e.code >= 500
+            if wait is None or not passing:
+                raise
+            print("%s: %s; retrying in %d s" % (table, e, wait), flush=True)
+            time.sleep(wait)
 
 
 def jp_ids_from_state(state):

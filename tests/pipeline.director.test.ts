@@ -173,6 +173,23 @@ test('submitDue 隔天再跑會把昨天 skipped 的話送出', async () => {
   expect(t.state.s.batches.at(-1)!.day).toBe('2026-11-05');
 });
 
+test('submitDue 碰到 Anthropic 用量上限時不算失敗：不計次、留下警告，恢復後照常送出；其他 400 照樣丟出', async () => {
+  const t = setup();
+  const logs: string[] = [];
+  t.deps.log = l => { logs.push(l); };
+  const count = t.fake.client.messages.countTokens;
+  const apiError = (message: string) => Object.assign(new Error(message), { status: 400 });
+  t.fake.client.messages.countTokens = async () => { throw apiError('400 You have reached your specified workspace API usage limits. You will regain access on 2027-01-01 at 00:00 UTC.'); };
+  const r = await submitDue(t.deps, t.state.s, INDEX, { dailyCapUsd: t.cap });
+  expect(r).toEqual({ submitted: [], skipped: ['event_174_01', 'event_174_02'], batchIds: [] });
+  expect(t.state.s.events['174'].eps['event_174_01']).toEqual({ s: 'none', tries: 0 });
+  expect(logs.join('\n')).toMatch(/^::warning::.*2027-01-01 at 00:00 UTC/);
+  t.fake.client.messages.countTokens = async () => { throw apiError('400 bad request'); };
+  await expect(submitDue(t.deps, t.state.s, INDEX, { dailyCapUsd: t.cap })).rejects.toThrow('bad request');
+  t.fake.client.messages.countTokens = count;
+  expect((await submitDue(t.deps, t.state.s, INDEX, { dailyCapUsd: t.cap })).submitted).toHaveLength(2);
+});
+
 test('submitDue 在有未結束的認領 batch 時不送任何東西', async () => {
   const t = setup();
   t.state.s.batches.push({ id: 'msgbatch_x', day: '2026-11-04', sids: [], estUsd: 0, adopted: true });

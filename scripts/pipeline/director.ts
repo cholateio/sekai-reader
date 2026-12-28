@@ -155,6 +155,11 @@ export async function reconcile(d: DirectorDeps, s: PipelineState): Promise<{ ad
   return { adopted };
 }
 
+/** The spend limit set in the Anthropic Console: a 400 that lasts until the limit resets or is raised. */
+export const isUsageLimit = (e: unknown): e is Error =>
+  e instanceof Error && (e as { status?: unknown }).status === 400 && /API usage limits/i.test(e.message);
+
+/** At the usage limit it stops without failing the run: nothing is submitted, no try is counted, the next run asks again. */
 export async function submitDue(
   d: DirectorDeps, s: PipelineState, index: IndexFile, o: { dailyCapUsd: number; jp?: IndexFile | null },
 ): Promise<{ submitted: string[]; skipped: string[]; batchIds: string[] }> {
@@ -170,7 +175,19 @@ export async function submitDue(
   for (const x of due) byEvent.set(x.eventId, { lang: x.lang ?? 'tc', sids: [...(byEvent.get(x.eventId)?.sids ?? []), x.sid] });
   let reserved = 0;
   let capped = false;
-  for (const [eventId, { lang, sids }] of byEvent) {
+  try {
+    for (const [eventId, { lang, sids }] of byEvent) await submitEvent(eventId, lang, sids);
+  } catch (e) {
+    if (!isUsageLimit(e)) throw e;
+    out.skipped = due.map(x => x.sid).filter(sid => !out.submitted.includes(sid));
+    const until = e.message.match(/regain access on ([0-9-]+ at [0-9:]+ UTC)/)?.[1];
+    d.log(`::warning::Anthropic 用量已達上限${until ? `（${until} 恢復）` : ''}，${out.skipped.length} 話的分鏡暫停送出`);
+    return out;
+  }
+  if (capped) d.log(`daily cap US$${o.dailyCapUsd} reached; ${out.skipped.length} episodes wait`);
+  return out;
+
+  async function submitEvent(eventId: number, lang: Lang, sids: string[]) {
     const requests: BatchRequest[] = [];
     let est = 0;
     for (const sid of sids) {
@@ -188,7 +205,7 @@ export async function submitDue(
       est += r;
       requests.push(req);
     }
-    if (!requests.length) continue;
+    if (!requests.length) return;
     const batch = await d.client.messages.batches.create({ requests });
     const sent = requests.map(r => fromRequestId(r.custom_id).sid);
     s.batches.push({ id: batch.id, day: today, eventId, sids: sent, estUsd: est, promptVersion: PROMPT_VERSION });
@@ -200,8 +217,6 @@ export async function submitDue(
     out.submitted.push(...sent);
     out.batchIds.push(batch.id);
   }
-  if (capped) d.log(`daily cap US$${o.dailyCapUsd} reached; ${out.skipped.length} episodes wait`);
-  return out;
 }
 
 type Verdict = { sid: string; verdict: 'done' | 'retry' | 'fallback'; tries: number; board?: unknown; err?: string };
