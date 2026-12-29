@@ -8663,7 +8663,7 @@
   "msgbatch_01BXPyomHWuAZDAFe3peZxnV": "2026-12-28",
   "msgbatch_01SLwAuEV2xEphsWdE4WzoQ9": "2026-12-28"
  },
- "pendingDeploy": false,
+ "pendingDeploy": true,
  "promptVersion": "v4-caps",
  "deployedSite": "61ae95301edde01bae71e67ecbfc32c5d47c39e78567077911afc1cd59f62d8c",
  "chibiSkel": "done",
@@ -9800,9 +9800,10 @@
   },
   "168": {
    "kind": "old",
-   "assets": "pending",
+   "assets": "done",
    "failures": 0,
-   "banner": "done"
+   "banner": "done",
+   "assetsAt": "2026-12-29T17:26:50.383Z"
   },
   "169": {
    "kind": "old",
@@ -11873,6 +11874,10 @@
   "main_idol": "done",
   "main_street": "done",
   "main_themepark": "done",
-  "main_schoolrefusal": "done"
+  "main_schoolrefusal": "done",
+  "main_lightsound_piapro": "done",
+  "main_idol_piapro": "done",
+  "main_street_piapro": "done",
+  "main_themepark_piapro": "done"
  }
 }
