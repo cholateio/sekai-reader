@@ -8663,7 +8663,7 @@
   "msgbatch_01BXPyomHWuAZDAFe3peZxnV": "2026-12-28",
   "msgbatch_01SLwAuEV2xEphsWdE4WzoQ9": "2026-12-28"
  },
- "pendingDeploy": false,
+ "pendingDeploy": true,
  "promptVersion": "v4-caps",
  "deployedSite": "61ae95301edde01bae71e67ecbfc32c5d47c39e78567077911afc1cd59f62d8c",
  "chibiSkel": "done",
@@ -8820,22 +8820,26 @@
   "4": {
    "kind": "old",
    "assets": "pending",
-   "failures": 0
+   "failures": 0,
+   "banner": "done"
   },
   "5": {
    "kind": "old",
    "assets": "pending",
-   "failures": 0
+   "failures": 0,
+   "banner": "done"
   },
   "6": {
    "kind": "old",
    "assets": "pending",
-   "failures": 0
+   "failures": 0,
+   "banner": "done"
   },
   "7": {
    "kind": "old",
    "assets": "pending",
-   "failures": 0
+   "failures": 0,
+   "banner": "done"
   },
   "8": {
    "kind": "old",
@@ -9811,9 +9815,10 @@
   },
   "171": {
    "kind": "old",
-   "assets": "pending",
+   "assets": "done",
    "failures": 0,
-   "banner": "done"
+   "banner": "done",
+   "assetsAt": "2026-12-29T14:26:11.788Z"
   },
   "172": {
    "kind": "old",
