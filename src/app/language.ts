@@ -46,7 +46,7 @@ export function offerLang(m: Manifest, redraw: () => void): void {
 
 const NAMES: [Lang, string][] = [['tc', '繁中'], ['jp', '日版']];
 
-/** Drawer row 「語言 繁中｜日版」, on every page; nothing until a Japanese episode is deployed. */
+/** Drawer row 「版本 繁中｜日版」, on every page; nothing until a Japanese episode is deployed. */
 export function langControl(): HTMLElement[] {
   if (!offered) return [];
   const btns = NAMES.map(([l, name]) => h('button', {
