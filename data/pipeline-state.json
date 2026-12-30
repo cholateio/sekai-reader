@@ -8663,7 +8663,7 @@
   "msgbatch_01BXPyomHWuAZDAFe3peZxnV": "2026-12-28",
   "msgbatch_01SLwAuEV2xEphsWdE4WzoQ9": "2026-12-28"
  },
- "pendingDeploy": false,
+ "pendingDeploy": true,
  "promptVersion": "v4-caps",
  "deployedSite": "759cf5d69efc290a0d39f6f23dea8687f5f894f5d016c486fc4837281dfd1962",
  "chibiSkel": "done",
@@ -9746,9 +9746,10 @@
   },
   "158": {
    "kind": "old",
-   "assets": "pending",
+   "assets": "done",
    "failures": 0,
-   "banner": "done"
+   "banner": "done",
+   "assetsAt": "2026-12-30T02:26:20.731Z"
   },
   "159": {
    "kind": "old",
