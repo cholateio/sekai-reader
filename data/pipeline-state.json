@@ -8804,7 +8804,7 @@
   "msgbatch_0169z7xv7CFsXhmLZSfnh6fJ": "2026-12-30",
   "msgbatch_01GC7rn5mZR1n9AnAjRyFrsz": "2026-12-30"
  },
- "pendingDeploy": true,
+ "pendingDeploy": false,
  "promptVersion": "v4-caps",
  "deployedSite": "759cf5d69efc290a0d39f6f23dea8687f5f894f5d016c486fc4837281dfd1962",
  "chibiSkel": "done",
